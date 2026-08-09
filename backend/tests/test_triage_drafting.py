@@ -61,7 +61,12 @@ async def seed(session, score=42):
         {"requirement": "Actual behavior", "points": 15, "present": True, "evidence": "x"},
         {"requirement": "Reproduction steps", "points": 20, "present": False, "evidence": None},
         {"requirement": "Environment or version", "points": 10, "present": False, "evidence": None},
-        {"requirement": "Logs, screenshots, or error output", "points": 10, "present": True, "evidence": "x"},
+        {
+            "requirement": "Logs, screenshots, or error output",
+            "points": 10,
+            "present": True,
+            "evidence": "x",
+        },
         {"requirement": "Severity or impact", "points": 10, "present": True, "evidence": "x"},
         {"requirement": "Ownership or category", "points": 5, "present": True, "evidence": "x"},
     ]

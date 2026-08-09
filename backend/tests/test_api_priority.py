@@ -117,6 +117,12 @@ async def test_pin_upsert_and_release(client, clean_db):
 async def test_pin_validation(client, clean_db):
     async with get_sessionmaker()() as session:
         await seed(session)
-    assert (await client.put("/issues/999/pin", json={"urgency": 1, "importance": 1})).status_code == 404
-    assert (await client.put("/issues/2/pin", json={"urgency": 101, "importance": 1})).status_code == 422
-    assert (await client.put("/issues/2/pin", json={"urgency": -1, "importance": 1})).status_code == 422
+    assert (
+        await client.put("/issues/999/pin", json={"urgency": 1, "importance": 1})
+    ).status_code == 404
+    assert (
+        await client.put("/issues/2/pin", json={"urgency": 101, "importance": 1})
+    ).status_code == 422
+    assert (
+        await client.put("/issues/2/pin", json={"urgency": -1, "importance": 1})
+    ).status_code == 422

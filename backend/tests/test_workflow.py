@@ -15,7 +15,15 @@ CASES = [
     ("readiness_at_threshold", "open", [], [], 70, None, "ready"),
     ("readiness_below_threshold", "open", [], [], 69, None, "needs_detail"),
     ("no_signals", "open", [], [], None, None, "needs_detail"),
-    ("other_labels_ignored", "open", [{"name": "bug"}, {"name": "blocked-on-upstream"}], [], None, None, "needs_detail"),
+    (
+        "other_labels_ignored",
+        "open",
+        [{"name": "bug"}, {"name": "blocked-on-upstream"}],
+        [],
+        None,
+        None,
+        "needs_detail",
+    ),
 ]
 
 

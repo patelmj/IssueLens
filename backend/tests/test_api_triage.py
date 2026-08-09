@@ -243,7 +243,9 @@ async def test_push_writes_body_updates_local_and_enqueues(clean_db, api, app_cr
 
 
 @respx.mock
-async def test_push_write_safety_409_when_github_body_changed(clean_db, api, app_creds, monkeypatch):  # noqa: F811
+async def test_push_write_safety_409_when_github_body_changed(
+    clean_db, api, app_creds, monkeypatch  # noqa: F811
+):
     await seed_issues()
     await _set_issue_body("Auth fails after refresh.")
     await seed_classifications()

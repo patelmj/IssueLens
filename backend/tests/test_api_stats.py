@@ -174,7 +174,8 @@ async def seed_priority_data() -> None:
                 Issue(
                     id=9001, repository_id=500, number=101, title="Auth token crash",
                     state="open", gh_created_at=NOW - timedelta(days=3),
-                    gh_updated_at=NOW - timedelta(days=1), labels=[{"name": "size/l", "color": "aaa"}],
+                    gh_updated_at=NOW - timedelta(days=1),
+                    labels=[{"name": "size/l", "color": "aaa"}],
                 ),
                 Issue(
                     id=9002, repository_id=500, number=102, title="Delegate item",

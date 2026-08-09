@@ -18,13 +18,17 @@ async def test_completed_payload_shape(clean_db, api):
     resp = await api.get("/analytics/completed?window=all")
     assert resp.status_code == 200, resp.text
     body = resp.json()
-    assert set(body) == {"totals", "weekly", "heatmap", "cycle_buckets", "repos", "streak", "recent"}
+    assert set(body) == {
+        "totals", "weekly", "heatmap", "cycle_buckets", "repos", "streak", "recent"
+    }
     assert body["totals"]["completed"] == 5          # window=all adds issue 5
     assert body["totals"]["do_first_pct"] == 50
     assert isinstance(body["totals"]["streak_weeks"], int)
     assert len(body["streak"]["weeks"]) == 12
     assert body["repos"][0]["full_name"] == "o/r"
-    assert {c["label"] for c in body["cycle_buckets"]} == {"0–1d", "1–3d", "3–7d", "7–14d", "14–30d", "30d+"}
+    assert {c["label"] for c in body["cycle_buckets"]} == {
+        "0–1d", "1–3d", "3–7d", "7–14d", "14–30d", "30d+"
+    }
 
 
 async def test_invalid_window_422(clean_db, api):

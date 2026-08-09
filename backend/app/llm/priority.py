@@ -42,7 +42,9 @@ ACTIVE_DISCUSSION_MIN_COMMENTS = 3
 STALE_UPDATE_DAYS = 60
 STALE_UPDATE_PENALTY = 10
 
-CRITICAL_COMPONENTS = {"auth", "api", "security", "infra", "infrastructure", "database", "db", "core"}
+CRITICAL_COMPONENTS = {
+    "auth", "api", "security", "infra", "infrastructure", "database", "db", "core"
+}
 CRITICAL_COMPONENT_IMPORTANCE = 15
 LOW_STAKE_COMPONENTS = {"docs", "documentation"}
 LOW_STAKE_PENALTY = 10

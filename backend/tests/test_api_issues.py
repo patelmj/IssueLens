@@ -246,8 +246,18 @@ async def seed_readiness():
             IssueReadiness(
                 issue_id=1, issue_type="bug", score=42,
                 factors=[
-                    {"requirement": "Problem statement", "points": 15, "present": True, "evidence": "crash"},
-                    {"requirement": "Reproduction steps", "points": 20, "present": False, "evidence": None},
+                    {
+                        "requirement": "Problem statement",
+                        "points": 15,
+                        "present": True,
+                        "evidence": "crash",
+                    },
+                    {
+                        "requirement": "Reproduction steps",
+                        "points": 20,
+                        "present": False,
+                        "evidence": None,
+                    },
                 ],
                 model="test-model",
                 issue_gh_updated_at=NOW - timedelta(days=1),

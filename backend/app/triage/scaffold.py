@@ -6,25 +6,30 @@ from app.llm.readiness import RUBRICS
 # Each block's first line is an H2 heading; the rest is an empty labelled scaffold
 # with guiding HTML comments. The AI never fills real content here.
 SCAFFOLDS: dict[str, str] = {
-    "problem_statement": "## Problem Statement\n<!-- What is happening, and why is it a problem? -->\n",
+    "problem_statement": "## Problem Statement\n"
+    "<!-- What is happening, and why is it a problem? -->\n",
     "expected_behavior": "## Expected Behavior\n<!-- What should happen instead? -->\n",
     "actual_behavior": "## Actual Behavior\n<!-- What actually happens? -->\n",
     "repro_steps": "## Reproduction Steps\n<!-- Minimal steps to reproduce -->\n1. \n2. \n3. \n",
     "environment": "## Environment\n- OS / version: \n- App / dependency version: \n",
-    "logs": "## Logs / Error Output\n<!-- Paste logs, stack traces, or screenshots -->\n```\n\n```\n",
+    "logs": "## Logs / Error Output\n"
+    "<!-- Paste logs, stack traces, or screenshots -->\n```\n\n```\n",
     "severity": "## Severity / Impact\n<!-- Who is affected and how badly? -->\n",
     "ownership": "## Ownership / Area\n<!-- Which team, component, or code area owns this? -->\n",
     "user_problem": "## User / Business Problem\n<!-- Who needs this and why? -->\n",
     "desired_outcome": "## Desired Outcome\n<!-- What should be true once this ships? -->\n",
     "acceptance_criteria": "## Acceptance Criteria\n- [ ] \n- [ ] \n",
     "scope_boundaries": "## Scope\n**In scope:**\n- \n\n**Out of scope:**\n- \n",
-    "technical_constraints": "## Technical Constraints\n<!-- APIs, performance limits, compatibility -->\n",
+    "technical_constraints": "## Technical Constraints\n"
+    "<!-- APIs, performance limits, compatibility -->\n",
     "dependencies": "## Dependencies\n<!-- Blocking issues, PRs, or external decisions -->\n- \n",
     "estimate": "## Estimate\n<!-- Rough size (e.g. S/M/L or days) -->\n",
     "current_implementation": "## Current Implementation\n<!-- How does it work today? -->\n",
     "why_problem": "## Why It Is a Problem\n<!-- What pain does the current state cause? -->\n",
-    "affected_systems": "## Affected Systems\n<!-- Which modules, services, or files are involved? -->\n",
-    "proposed_direction": "## Proposed Direction\n<!-- Suggested approach, not necessarily final -->\n",
+    "affected_systems": "## Affected Systems\n"
+    "<!-- Which modules, services, or files are involved? -->\n",
+    "proposed_direction": "## Proposed Direction\n"
+    "<!-- Suggested approach, not necessarily final -->\n",
     "risk": "## Risk of Changing It\n<!-- What could break, and how do we de-risk? -->\n",
     "definition_of_done": "## Definition of Done\n- [ ] \n- [ ] \n",
     "what_wrong": "## What Is Wrong or Missing\n<!-- The documentation gap or error -->\n",

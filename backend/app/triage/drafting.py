@@ -94,7 +94,9 @@ async def draft_issue_suggestion(
 
     missing = missing_requirements(readiness.issue_type, readiness.factors)
     labels = _labels_by_rid(readiness.issue_type)
-    existing_by_rid = {s["requirement_id"]: s for s in (sug.sections if sug and sug.sections else [])}
+    existing_by_rid = {
+        s["requirement_id"]: s for s in (sug.sections if sug and sug.sections else [])
+    }
     to_draft = [
         m["id"] for m in missing
         if not (existing_by_rid.get(m["id"], {}).get("edited"))

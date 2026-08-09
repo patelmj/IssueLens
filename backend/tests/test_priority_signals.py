@@ -129,7 +129,8 @@ def test_estimate_from_size_labels():
 
 def test_estimate_from_readiness_gap():
     assert estimate_from([], 100) == 1   # gap 0 → round 0 → clamped to 1
-    assert estimate_from([], 50) == 3    # gap 50/20 = 2.5 → round 2 (banker's) → but int math: see impl
+    # gap 50/20 = 2.5 → round 2 (banker's) → but int math: see impl
+    assert estimate_from([], 50) == 3
     assert estimate_from([], 0) == 5
     assert estimate_from([], None) == 3
 
