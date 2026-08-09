@@ -124,6 +124,31 @@ async def test_heatmap_bins_pins_and_samples(clean_db):
     assert sum(c["count"] for c in cells) == 2
 
 
+async def test_heatmap_caps_samples_in_sql_keeps_exact_count(clean_db):
+    async with get_sessionmaker()() as session:
+        session.add(Installation(id=42, account_login="o"))
+        await session.flush()
+        session.add(Repository(id=1, installation_id=42, full_name="o/r", owner="o", name="r"))
+        await session.flush()
+        # five closed issues, all landing in the same bin (urgency 75 / importance 85),
+        # closed on distinct days so newest-first ordering is deterministic
+        for n in range(1, 6):
+            session.add(Issue(
+                id=n, repository_id=1, number=n, title=f"i{n}", state="closed",
+                gh_created_at=days_ago(30), gh_updated_at=days_ago(n),
+                gh_closed_at=days_ago(n),
+            ))
+            session.add(IssuePriority(issue_id=n, urgency=75, importance=85, factors=[],
+                                      model="m", issue_gh_updated_at=NOW))
+        await session.commit()
+        cells = await heatmap(session, window_start("90d", NOW), None)
+    (cell,) = cells
+    assert cell["u_bin"] == 15 and cell["i_bin"] == 17
+    assert cell["count"] == 5                      # exact total preserved
+    assert cell["sample_issues"] == [1, 2, 3]      # newest-closed-first (days_ago(1) newest)
+    assert set(cell) == {"u_bin", "i_bin", "count", "sample_issues"}
+
+
 async def test_do_first_pct_uses_pin_override(clean_db):
     async with get_sessionmaker()() as session:
         await seed(session)

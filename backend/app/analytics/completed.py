@@ -128,22 +128,32 @@ async def heatmap(
 ) -> list[dict]:
     u_bin = func.least(HEATMAP_MAX_BIN, func.floor(_URGENCY / HEATMAP_BIN_SIZE)).label("u")
     i_bin = func.least(HEATMAP_MAX_BIN, func.floor(_IMPORTANCE / HEATMAP_BIN_SIZE)).label("i")
-    query = _scoped(
+    ranked = _scoped(
         _priority_joined(
             select(
                 u_bin,
                 i_bin,
-                func.count(),
-                func.array_agg(aggregate_order_by(Issue.number, Issue.gh_closed_at.desc())),
+                Issue.number.label("number"),
+                func.row_number()
+                .over(partition_by=(u_bin, i_bin), order_by=Issue.gh_closed_at.desc())
+                .label("rn"),
             ).where(*_completed_conditions(start, repo_id))
-        ).group_by(u_bin, i_bin),
+        ),
         repo_id,
-    )
+    ).subquery()
+    query = select(
+        ranked.c.u,
+        ranked.c.i,
+        func.count(),
+        func.array_agg(aggregate_order_by(ranked.c.number, ranked.c.rn)).filter(
+            ranked.c.rn <= SAMPLE_ISSUES_PER_BIN
+        ),
+    ).group_by(ranked.c.u, ranked.c.i)
     rows = (await session.execute(query)).all()
     return [
         {
             "u_bin": int(u), "i_bin": int(i), "count": count,
-            "sample_issues": numbers[:SAMPLE_ISSUES_PER_BIN],
+            "sample_issues": list(numbers or []),
         }
         for u, i, count, numbers in rows
     ]
