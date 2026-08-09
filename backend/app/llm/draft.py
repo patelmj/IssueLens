@@ -5,6 +5,7 @@ from typing import Any
 import httpx
 
 from app.config import get_settings
+from app.llm.ollama import chat_options
 
 logger = logging.getLogger(__name__)
 
@@ -122,7 +123,7 @@ async def draft_sections(
             "stream": False,
             "think": False,
             "format": draft_schema(requirement_ids),
-            "options": {"temperature": 0},
+            "options": chat_options(prompt),
         },
     )
     resp.raise_for_status()

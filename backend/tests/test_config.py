@@ -34,3 +34,4 @@ def test_ollama_settings_read_from_env():
     settings = get_settings()
     assert settings.ollama_url == "http://127.0.0.1:11434"
     assert settings.ollama_model == "test-model"
+    assert settings.ollama_num_ctx == 8192

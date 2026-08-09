@@ -1,4 +1,5 @@
 import json
+import logging
 
 import httpx
 import pytest
@@ -6,6 +7,7 @@ import respx
 
 from app.llm.ollama import (
     ClassificationError,
+    chat_options,
     classify,
     ensure_model,
     make_ollama_client,
@@ -52,7 +54,7 @@ async def test_classify_returns_normalized_result(respx_mock):
     assert body["model"] == "test-model"
     assert body["stream"] is False
     assert body["think"] is False
-    assert body["options"] == {"temperature": 0}
+    assert body["options"] == {"temperature": 0, "num_ctx": 8192}
     assert body["format"]["properties"]["type"]["enum"] == [
         "bug", "feature", "debt", "question", "docs",
     ]
@@ -95,3 +97,17 @@ async def test_classify_http_error_propagates(respx_mock):
     async with make_ollama_client() as client:
         with pytest.raises(httpx.HTTPStatusError):
             await classify(client, "p")
+
+
+def test_chat_options_warns_when_prompt_exceeds_context(caplog):
+    with caplog.at_level(logging.WARNING, logger="app.llm.ollama"):
+        chat_options("x" * 30000)
+    assert any(
+        "prompt may exceed context window" in record.message for record in caplog.records
+    )
+
+
+def test_chat_options_no_warning_for_normal_prompt(caplog):
+    with caplog.at_level(logging.WARNING, logger="app.llm.ollama"):
+        chat_options("a normal, small prompt")
+    assert caplog.records == []

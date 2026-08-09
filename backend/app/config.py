@@ -10,6 +10,7 @@ class Settings(BaseSettings):
     redis_url: str = "redis://localhost:6379/0"
     ollama_url: str = "http://localhost:11434"
     ollama_model: str = "qwen3:14b"
+    ollama_num_ctx: int = 8192
     github_app_id: str | None = None
     github_app_private_key_b64: str | None = None
 

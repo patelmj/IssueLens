@@ -60,7 +60,7 @@ def test_prompt_appends_steer_when_given():
 @respx.mock
 @pytest.mark.asyncio
 async def test_draft_sections_normalizes_grounded_output():
-    respx.post("http://ollama.test/api/chat").mock(
+    route = respx.post("http://ollama.test/api/chat").mock(
         return_value=chat_response(
             {
                 "repro_steps": {"grounded": True, "body_md": "1. Go to /login"},
@@ -72,6 +72,10 @@ async def test_draft_sections_normalizes_grounded_output():
         result = await draft_sections(client, "prompt", ["repro_steps", "environment"])
     assert result["repro_steps"] == {"grounded": True, "body_md": "1. Go to /login"}
     assert result["environment"]["grounded"] is False
+    assert json.loads(route.calls[0].request.content)["options"] == {
+        "temperature": 0,
+        "num_ctx": 8192,
+    }
 
 
 @respx.mock

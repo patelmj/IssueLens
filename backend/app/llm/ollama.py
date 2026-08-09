@@ -33,6 +33,21 @@ def make_ollama_client() -> httpx.AsyncClient:
     )
 
 
+def chat_options(prompt: str) -> dict[str, Any]:
+    """Explicit num_ctx on every chat call: without it Ollama silently truncates
+    prompts to whatever context the shared model was loaded with."""
+    num_ctx = get_settings().ollama_num_ctx
+    approx_tokens = len(prompt) // 3
+    if approx_tokens > num_ctx:
+        logger.warning(
+            "prompt may exceed context window: ~%d tokens vs num_ctx=%d; "
+            "Ollama will truncate from the start (instructions are lost first)",
+            approx_tokens,
+            num_ctx,
+        )
+    return {"temperature": 0, "num_ctx": num_ctx}
+
+
 async def ensure_model(client: httpx.AsyncClient) -> None:
     """Pull the configured model on first use so the stack bootstraps itself."""
     model = get_settings().ollama_model
@@ -73,7 +88,7 @@ async def classify(client: httpx.AsyncClient, prompt: str) -> dict[str, Any]:
             "stream": False,
             "think": False,
             "format": CLASSIFICATION_SCHEMA,
-            "options": {"temperature": 0},
+            "options": chat_options(prompt),
         },
     )
     resp.raise_for_status()
@@ -141,7 +156,7 @@ async def score_readiness(
             "stream": False,
             "think": False,
             "format": readiness_schema(requirement_ids),
-            "options": {"temperature": 0},
+            "options": chat_options(prompt),
         },
     )
     resp.raise_for_status()
@@ -235,7 +250,7 @@ async def assess_priority(client: httpx.AsyncClient, prompt: str) -> dict[str, A
             "stream": False,
             "think": False,
             "format": PRIORITY_SCHEMA,
-            "options": {"temperature": 0},
+            "options": chat_options(prompt),
         },
     )
     resp.raise_for_status()
