@@ -4,10 +4,38 @@
 [![License: PolyForm Noncommercial 1.0.0](https://img.shields.io/badge/license-PolyForm%20Noncommercial%201.0.0-blue)](LICENSE.md)
 [![Buy Me a Coffee](https://img.shields.io/badge/Buy%20Me%20a%20Coffee-support-FFDD00?logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/patelmj)
 
-Developer-centric intelligence dashboard over GitHub Issues.
-Product spec: `issuelens_github_issue_dashboard_spec.md`.
+**A developer-centric intelligence dashboard over GitHub Issues.**
 
-## Quickstart
+Issue backlogs go stale because the knowledge needed to act on them — what kind of
+issue is this, is it actually ready to work on, how urgent is it really — lives in
+people's heads. IssueLens syncs your GitHub issues into a local database and layers
+LLM-powered intelligence on top, computed entirely on your machine by a local model:
+
+- **Classification** — every issue typed (`bug` / `feature` / `debt` / `question` /
+  `docs`) and mapped to a component, automatically after each sync.
+- **Readiness scoring** — a per-type rubric ("does this bug report have repro steps?
+  an expected behavior? logs?") scores 0–100 how workable an issue is, with evidence
+  for every requirement it found.
+- **Priority assessment** — deterministic signals (labels, milestones, age, activity)
+  plus a bounded LLM adjustment place every issue on an urgency × importance matrix,
+  with the contributing factors listed, never a black-box score.
+- **Triage drafting** — for issues missing template sections, IssueLens drafts them
+  from the issue's own thread (grounded in what the reporter actually said — it
+  refuses to invent), and pushes back to GitHub only when you approve.
+
+Everything IssueLens computes stays in its own database. Your issues are never
+modified unless you explicitly approve a push.
+
+## Feature tour
+
+| | |
+|---|---|
+| ![Overview](docs/images/overview.png) **Overview** — 30-day activity, portfolio mix, and repo health at a glance. | ![Triage](docs/images/triage.png) **Triage inbox** — readiness-scored issues with drafted missing sections; approve & push writes back to GitHub. |
+| ![Matrix](docs/images/matrix.png) **Priority matrix** — every open issue on an Eisenhower urgency/importance grid with explainable factors; drag to pin your own placement. | ![Board](docs/images/board.png) **Plan board** — kanban with swimlanes by type or component; column moves stay local to IssueLens. |
+
+Plus a filterable plan table, saved views, and completed-work analytics (`/analyze`).
+
+## Setup
 
 Prerequisites:
 
@@ -19,29 +47,27 @@ Prerequisites:
 # CPU-only (portable default)
 docker compose up --build
 
-# NVIDIA GPU acceleration
+# NVIDIA GPU acceleration (requires NVIDIA Container Toolkit)
 docker compose -f docker-compose.yml -f docker-compose.gpu.yml up --build
 ```
 
-Both commands start postgres+pgvector, Redis, Ollama, the API on port 8005, the
-worker, and the frontend on port 3005. The GPU variant requires the NVIDIA
-Container Toolkit configured for Docker.
-
-Migrations run automatically on every `docker compose up`: the one-shot `migrate`
-service applies `alembic upgrade head` before the backend and worker start.
-
-The first classification run downloads the local LLM (`qwen3:14b`, ~9 GB) into the
-`ollamadata` volume — watch progress with `docker compose logs -f ollama`. Issue
-type/component classification runs automatically after each repo sync.
-The base Compose file runs Ollama on CPU. Use the GPU command above when NVIDIA
-acceleration is available; no tracked configuration files need to be edited.
+This starts Postgres (pgvector), Redis, Ollama, the API (host port **8005**), the
+background worker, and the frontend:
 
 - Dashboard: http://localhost:3005
 - API health: http://localhost:8005/healthz
 
-## GitHub App setup (one-time)
+Database migrations run automatically on every `docker compose up` (a one-shot
+`migrate` service applies `alembic upgrade head` before the backend and worker start).
 
-IssueLens authenticates as a GitHub App (no PATs). ~5 minutes:
+> **First-run model download:** the first classification run pulls the local LLM
+> (`qwen3:14b`, ~9 GB) into the `ollamadata` volume. Watch progress with
+> `docker compose logs -f ollama`. The base compose file runs Ollama on CPU — use the
+> GPU overlay above when available; no tracked config files need editing.
+
+### GitHub App setup (one-time)
+
+IssueLens authenticates as a GitHub App (no personal access tokens). ~5 minutes:
 
 1. GitHub → Settings → Developer settings → GitHub Apps → **New GitHub App**
 2. Name: `issuelens-local` (any unique name). Homepage URL: `http://localhost:3005`
@@ -57,18 +83,20 @@ IssueLens authenticates as a GitHub App (no PATs). ~5 minutes:
    ```
 
    PowerShell: `[Convert]::ToBase64String([IO.File]::ReadAllBytes("path\to\key.pem"))`
-8. `docker compose up -d --build backend worker`, open http://localhost:3005/repositories,
-   click **Refresh from GitHub**, then **Sync** on a repo. Issues land in Postgres;
-   a reconciliation job re-syncs every 30 minutes.
+8. `docker compose up -d --build backend worker`, open
+   http://localhost:3005/repositories, click **Refresh from GitHub**, then **Sync** on
+   a repo. Issues land in Postgres; a reconciliation job re-syncs every 30 minutes,
+   and classification → readiness → priority → drafting run automatically after each
+   sync.
 
-### Triage push requires write permission
+#### Triage push requires write permission
 
 The triage inbox can push scaffolded section changes back to an issue's body. This
 needs the GitHub App to hold **Issues: Read & write** (the sync path only needs Read).
 After changing the permission in the App settings, **re-accept the installation** on
-each repository (GitHub emails the owner a permission-update prompt). Until this is
-done, generating suggestions, editing, and saving still work; only **Approve & push**
-fails, with a clear "ensure the App has Issues: write permission" message.
+each repository (GitHub emails the owner a permission-update prompt). Until then,
+generating, editing, and saving suggestions still work; only **Approve & push** fails,
+with a clear "ensure the App has Issues: write permission" message.
 
 ## Development loop
 
@@ -86,13 +114,20 @@ npm run dev:local                    # clears .next, runs next dev on the host
 
 - After adding a frontend dependency, the anonymous node_modules volume shadows the
   image. Fix: `docker compose up -d --build --renew-anon-volumes frontend`
-- If the Dockerized frontend serves stale code after edits: `docker compose restart frontend`
+- If the Dockerized frontend serves stale code after edits:
+  `docker compose restart frontend`
+- Stopping a host dev server on Windows can orphan the node child on port 3005 —
+  check `netstat -ano | findstr :3005` and stop the PID if a listener remains.
 
-## Tests
+## Testing
 
 ```sh
-# Backend (needs: docker compose up -d postgres redis worker — migrations apply automatically)
+# Backend (needs: docker compose up -d postgres redis — migrations apply automatically;
+# the full suite takes ~7 minutes)
 cd backend && uv run pytest -v
+
+# Adversarial LLM evals (opt-in; needs a reachable Ollama with the model pulled)
+cd backend && uv run pytest -m llm_eval
 
 # Frontend lint + types
 cd frontend && npm run lint && npm run build
@@ -101,14 +136,22 @@ cd frontend && npm run lint && npm run build
 cd frontend && npm run test:e2e
 ```
 
+## Architecture
+
+See [ARCHITECTURE.md](ARCHITECTURE.md) for the system design: compose topology, data
+model, sync and intelligence pipelines, the LLM trust boundary, and the reasoning
+behind the key decisions. The original product spec lives in
+[`issuelens_github_issue_dashboard_spec.md`](issuelens_github_issue_dashboard_spec.md).
+
 ## Task tracking
 
-Work lives on the private IssueLens Roadmap board — see `CLAUDE.md` (Task Tracking)
-and the `todos` skill.
+Work is planned on a private IssueLens Roadmap project board backed by issues in this
+repository — see `CLAUDE.md` (Task Tracking).
 
 ## License
 
 Free for personal and noncommercial use under the
-[PolyForm Noncommercial License 1.0.0](LICENSE.md) — contact me for commercial licensing.
+[PolyForm Noncommercial License 1.0.0](LICENSE.md) — contact me for commercial
+licensing.
 
 Required Notice: Copyright (c) 2026 patelmj (https://github.com/patelmj)
