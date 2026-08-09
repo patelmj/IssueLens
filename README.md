@@ -80,6 +80,8 @@ IssueLens authenticates as a GitHub App (no personal access tokens). ~5 minutes:
    ```sh
    ISSUELENS_GITHUB_APP_ID=<your app id>
    ISSUELENS_GITHUB_APP_PRIVATE_KEY_B64=<base64 of the .pem file contents>
+   # optional overrides: ISSUELENS_OLLAMA_URL (point at an existing Ollama),
+   # ISSUELENS_OLLAMA_MODEL, ISSUELENS_OLLAMA_NUM_CTX
    ```
 
    PowerShell: `[Convert]::ToBase64String([IO.File]::ReadAllBytes("path\to\key.pem"))`
