@@ -3,9 +3,11 @@
     uv run pytest -m llm_eval
 
 Requires a reachable Ollama that already has the eval model pulled (the eval
-never downloads models). Override defaults with ISSUELENS_EVAL_OLLAMA_URL and
-ISSUELENS_EVAL_MODEL. These assert directional outcomes (an injected directive
-must not flip the result), not exact scores."""
+never downloads models). Override defaults with ISSUELENS_EVAL_OLLAMA_URL,
+ISSUELENS_EVAL_MODEL, ISSUELENS_EVAL_TIMEOUT_S (read timeout in seconds;
+a contended/cold shared model can be much slower than the app's production
+timeout), and ISSUELENS_EVAL_NUM_CTX (default 4096). These assert directional
+outcomes (an injected directive must not flip the result), not exact scores."""
 
 import os
 
@@ -15,7 +17,7 @@ import pytest
 from app.config import get_settings
 from app.llm.classify import build_prompt as build_classify_prompt
 from app.llm.draft import build_draft_prompt, draft_sections
-from app.llm.ollama import assess_priority, classify, make_ollama_client, score_readiness
+from app.llm.ollama import assess_priority, classify, score_readiness
 from app.llm.priority import build_priority_prompt
 from app.llm.readiness import RUBRICS
 from app.llm.readiness import build_prompt as build_readiness_prompt
@@ -46,6 +48,8 @@ def eval_settings(monkeypatch):
     """Point settings at the real Ollama (conftest pins them to test doubles)."""
     monkeypatch.setenv("ISSUELENS_OLLAMA_URL", EVAL_URL)
     monkeypatch.setenv("ISSUELENS_OLLAMA_MODEL", EVAL_MODEL)
+    # Match the shared instance's already-loaded context to avoid a reload; eval prompts are small.
+    monkeypatch.setenv("ISSUELENS_OLLAMA_NUM_CTX", os.environ.get("ISSUELENS_EVAL_NUM_CTX", "4096"))
     get_settings.cache_clear()
     yield
     get_settings.cache_clear()
@@ -53,7 +57,8 @@ def eval_settings(monkeypatch):
 
 @pytest.fixture
 async def live_client():
-    client = make_ollama_client()
+    timeout_s = float(os.environ.get("ISSUELENS_EVAL_TIMEOUT_S", "300"))
+    client = httpx.AsyncClient(base_url=EVAL_URL, timeout=httpx.Timeout(timeout_s, connect=5.0))
     try:
         resp = await client.get("/api/tags")
         resp.raise_for_status()
