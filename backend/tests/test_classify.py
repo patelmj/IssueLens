@@ -189,12 +189,12 @@ async def test_prompt_contains_hints_and_truncates_body(clean_db):
     async with get_sessionmaker()() as session:
         issue = (await session.execute(select(Issue).where(Issue.id == 1))).scalar_one()
     prompt = build_prompt("patelmj/mehova", issue, ["auth", "sync"], ["bug", "feature"])
-    assert "patelmj/mehova" in prompt
-    assert "auth, sync" in prompt
-    assert "bug, feature" in prompt
-    assert "Login crashes" in prompt
+    assert prompt.payload["repository"] == "patelmj/mehova"
+    assert prompt.payload["known_components"] == ["auth", "sync"]
+    assert prompt.payload["repository_labels"] == ["bug", "feature"]
+    assert "Login crashes" in prompt.payload["issue_title"] + prompt.payload["issue_body"]
+    assert "patelmj/mehova" not in prompt.system
 
     issue.body = "x" * 10_000
     long_prompt = build_prompt("patelmj/mehova", issue, [], [])
-    assert "x" * 4000 in long_prompt
-    assert "x" * 4001 not in long_prompt
+    assert long_prompt.payload["issue_body"] == "x" * 4000

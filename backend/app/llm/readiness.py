@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import get_settings
 from app.llm.ollama import ISSUE_TYPES, ReadinessError, ensure_model, score_readiness
+from app.llm.prompting import UNTRUSTED_DATA_RULE, Prompt
 from app.models import Issue, IssueClassification, IssueReadiness, Repository, SyncJob
 
 logger = logging.getLogger(__name__)
@@ -81,19 +82,18 @@ TYPE_DEFINITIONS: dict[str, str] = {
 
 MAX_BODY_CHARS = 4000
 
-PROMPT_TEMPLATE = """You are assessing how ready a GitHub {issue_type} issue is to be \
+SYSTEM_TEMPLATE = """You are assessing how ready a GitHub {issue_type} issue is to be \
 worked on.
 
 Here, "{issue_type}" means: {type_definition}.
 
-An issue is "ready" when it contains the information a developer needs to act without \
-asking follow-up questions. Judge ONLY what the issue text below actually contains; do \
-not assume missing information is present.
+{untrusted_rule}
 
-Repository: {repo_full_name}
-Issue title: {title}
-Issue body:
-{body}
+The JSON object has these fields: "repository" (full name), "issue_title", "issue_body".
+
+An issue is "ready" when it contains the information a developer needs to act without \
+asking follow-up questions. Judge ONLY what the issue data actually contains; do not \
+assume missing information is present.
 
 For each of the following requirements, decide whether the issue satisfies it:
 {requirements}
@@ -107,15 +107,20 @@ or null when absent.
 
 def build_prompt(
     repo_full_name: str, issue: Issue, issue_type: str, rubric: list[Requirement]
-) -> str:
+) -> Prompt:
     requirements = "\n".join(f'- "{r.id}": {r.label}' for r in rubric)
-    return PROMPT_TEMPLATE.format(
-        issue_type=issue_type,
-        type_definition=TYPE_DEFINITIONS[issue_type],
-        repo_full_name=repo_full_name,
-        title=issue.title,
-        body=(issue.body or "")[:MAX_BODY_CHARS] or "(empty)",
-        requirements=requirements,
+    return Prompt(
+        system=SYSTEM_TEMPLATE.format(
+            issue_type=issue_type,
+            type_definition=TYPE_DEFINITIONS[issue_type],
+            untrusted_rule=UNTRUSTED_DATA_RULE,
+            requirements=requirements,
+        ),
+        payload={
+            "repository": repo_full_name,
+            "issue_title": issue.title,
+            "issue_body": (issue.body or "")[:MAX_BODY_CHARS],
+        },
     )
 
 

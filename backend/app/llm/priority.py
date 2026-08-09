@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import get_settings
 from app.llm.ollama import PriorityError, assess_priority, ensure_model
+from app.llm.prompting import UNTRUSTED_DATA_RULE, Prompt
 from app.llm.readiness import MAX_BODY_CHARS
 from app.models import (
     Issue,
@@ -232,15 +233,14 @@ def compute_signal_scores(
 
 HEURISTIC_ONLY_MODEL = "heuristic-only"
 
-PRIORITY_PROMPT_TEMPLATE = """You are assessing the urgency and importance of a GitHub \
+PRIORITY_SYSTEM_PROMPT = f"""You are assessing the urgency and importance of a GitHub \
 issue for prioritization on an Eisenhower matrix.
 
-Repository: {repo_full_name}
-Issue title: {title}
-Issue body:
-{body}
+{UNTRUSTED_DATA_RULE}
 
-Judge ONLY what the issue text actually states; do not assume missing information.
+The JSON object has these fields: "repository" (full name), "issue_title", "issue_body".
+
+Judge ONLY what the issue data actually states; do not assume missing information.
 
 Return:
 - "urgency_adjustment": integer -25..25. Positive when the text states time pressure: a \
@@ -254,11 +254,14 @@ tagged with the axis it affects ("urgency" or "importance") and its direction ("
 """
 
 
-def build_priority_prompt(repo_full_name: str, issue: Issue) -> str:
-    return PRIORITY_PROMPT_TEMPLATE.format(
-        repo_full_name=repo_full_name,
-        title=issue.title,
-        body=(issue.body or "")[:MAX_BODY_CHARS] or "(empty)",
+def build_priority_prompt(repo_full_name: str, issue: Issue) -> Prompt:
+    return Prompt(
+        system=PRIORITY_SYSTEM_PROMPT,
+        payload={
+            "repository": repo_full_name,
+            "issue_title": issue.title,
+            "issue_body": (issue.body or "")[:MAX_BODY_CHARS],
+        },
     )
 
 

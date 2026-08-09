@@ -12,8 +12,11 @@ from app.llm.ollama import (
     ensure_model,
     make_ollama_client,
 )
+from app.llm.prompting import Prompt
 
 BASE = "http://127.0.0.1:11434"
+
+PROMPT = Prompt(system="test instructions", payload={"issue_body": "some prompt"})
 
 
 def chat_json(payload: dict) -> dict:
@@ -48,7 +51,7 @@ async def test_classify_returns_normalized_result(respx_mock):
         json=chat_json({"type": "bug", "component": "  Auth ", "confidence": 1.7})
     )
     async with make_ollama_client() as client:
-        result = await classify(client, "some prompt")
+        result = await classify(client, PROMPT)
     assert result == {"type": "bug", "component": "auth", "confidence": 1.0}
     body = json.loads(route.calls[0].request.content)
     assert body["model"] == "test-model"
@@ -58,7 +61,7 @@ async def test_classify_returns_normalized_result(respx_mock):
     assert body["format"]["properties"]["type"]["enum"] == [
         "bug", "feature", "debt", "question", "docs",
     ]
-    assert body["messages"] == [{"role": "user", "content": "some prompt"}]
+    assert body["messages"] == PROMPT.messages()
 
 
 @respx.mock(base_url=BASE)
@@ -67,7 +70,7 @@ async def test_classify_empty_component_becomes_null(respx_mock):
         json=chat_json({"type": "docs", "component": "   ", "confidence": 0.5})
     )
     async with make_ollama_client() as client:
-        result = await classify(client, "p")
+        result = await classify(client, PROMPT)
     assert result["component"] is None
 
 
@@ -78,7 +81,7 @@ async def test_classify_invalid_type_raises(respx_mock):
     )
     async with make_ollama_client() as client:
         with pytest.raises(ClassificationError):
-            await classify(client, "p")
+            await classify(client, PROMPT)
 
 
 @respx.mock(base_url=BASE)
@@ -88,7 +91,7 @@ async def test_classify_non_json_content_raises(respx_mock):
     )
     async with make_ollama_client() as client:
         with pytest.raises(ClassificationError):
-            await classify(client, "p")
+            await classify(client, PROMPT)
 
 
 @respx.mock(base_url=BASE)
@@ -96,7 +99,7 @@ async def test_classify_http_error_propagates(respx_mock):
     respx_mock.post("/api/chat").respond(status_code=500)
     async with make_ollama_client() as client:
         with pytest.raises(httpx.HTTPStatusError):
-            await classify(client, "p")
+            await classify(client, PROMPT)
 
 
 def test_chat_options_warns_when_prompt_exceeds_context(caplog):
