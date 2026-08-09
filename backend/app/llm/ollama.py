@@ -5,6 +5,7 @@ from typing import Any
 import httpx
 
 from app.config import get_settings
+from app.llm.prompting import Prompt
 
 logger = logging.getLogger(__name__)
 
@@ -33,11 +34,11 @@ def make_ollama_client() -> httpx.AsyncClient:
     )
 
 
-def chat_options(prompt: str) -> dict[str, Any]:
+def chat_options(prompt_text: str) -> dict[str, Any]:
     """Explicit num_ctx on every chat call: without it Ollama silently truncates
     prompts to whatever context the shared model was loaded with."""
     num_ctx = get_settings().ollama_num_ctx
-    approx_tokens = len(prompt) // 3
+    approx_tokens = len(prompt_text) // 3
     if approx_tokens > num_ctx:
         logger.warning(
             "prompt may exceed context window: ~%d tokens vs num_ctx=%d; "
@@ -79,16 +80,16 @@ def _normalize(raw: dict[str, Any]) -> dict[str, Any]:
     return {"type": issue_type, "component": component, "confidence": confidence}
 
 
-async def classify(client: httpx.AsyncClient, prompt: str) -> dict[str, Any]:
+async def classify(client: httpx.AsyncClient, prompt: Prompt) -> dict[str, Any]:
     resp = await client.post(
         "/api/chat",
         json={
             "model": get_settings().ollama_model,
-            "messages": [{"role": "user", "content": prompt}],
+            "messages": prompt.messages(),
             "stream": False,
             "think": False,
             "format": CLASSIFICATION_SCHEMA,
-            "options": chat_options(prompt),
+            "options": chat_options(prompt.approx_text()),
         },
     )
     resp.raise_for_status()
@@ -146,17 +147,17 @@ def _normalize_readiness(
 
 
 async def score_readiness(
-    client: httpx.AsyncClient, prompt: str, requirement_ids: list[str]
+    client: httpx.AsyncClient, prompt: Prompt, requirement_ids: list[str]
 ) -> dict[str, dict[str, Any]]:
     resp = await client.post(
         "/api/chat",
         json={
             "model": get_settings().ollama_model,
-            "messages": [{"role": "user", "content": prompt}],
+            "messages": prompt.messages(),
             "stream": False,
             "think": False,
             "format": readiness_schema(requirement_ids),
-            "options": chat_options(prompt),
+            "options": chat_options(prompt.approx_text()),
         },
     )
     resp.raise_for_status()
@@ -241,16 +242,16 @@ def _normalize_priority(raw: Any) -> dict[str, Any]:
     }
 
 
-async def assess_priority(client: httpx.AsyncClient, prompt: str) -> dict[str, Any]:
+async def assess_priority(client: httpx.AsyncClient, prompt: Prompt) -> dict[str, Any]:
     resp = await client.post(
         "/api/chat",
         json={
             "model": get_settings().ollama_model,
-            "messages": [{"role": "user", "content": prompt}],
+            "messages": prompt.messages(),
             "stream": False,
             "think": False,
             "format": PRIORITY_SCHEMA,
-            "options": chat_options(prompt),
+            "options": chat_options(prompt.approx_text()),
         },
     )
     resp.raise_for_status()

@@ -28,6 +28,10 @@ dev = [
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
 testpaths = ["tests"]
+markers = [
+    "llm_eval: adversarial evals against a live Ollama (deselected by default)",
+]
+addopts = "-m \"not llm_eval\""
 
 [tool.ruff]
 line-length = 100

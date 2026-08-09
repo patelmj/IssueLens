@@ -6,6 +6,7 @@ import httpx
 
 from app.config import get_settings
 from app.llm.ollama import chat_options
+from app.llm.prompting import UNTRUSTED_DATA_RULE, Prompt
 
 logger = logging.getLogger(__name__)
 
@@ -36,31 +37,25 @@ def draft_schema(requirement_ids: list[str]) -> dict[str, Any]:
     }
 
 
-PROMPT_TEMPLATE = """You are helping complete a GitHub {issue_type} issue that is \
+SYSTEM_TEMPLATE = """You are helping complete a GitHub {issue_type} issue that is \
 missing template sections.
 
-Draft content ONLY when the context below clearly supports it. Prefer quoting or \
-tightly paraphrasing the reporter's own words. If the context does not contain the \
-information a section needs, return "grounded": false with an empty "body_md" — \
-never invent or guess.
+{untrusted_rule}
 
-Repository: {repo_card}
-Issue title: {title}
-Issue labels: {labels}
-Issue body:
-{body}
+The JSON object has these fields: "repository" (a short repository card), \
+"issue_title", "issue_labels", "issue_body", "comments" (recent comments, oldest \
+first), "referenced_issues" (issues referenced in the thread).
 
-Recent comments (oldest first):
-{comments}
-
-Issues referenced in the thread:
-{references}
+Draft content ONLY when the data clearly supports it. Prefer quoting or tightly \
+paraphrasing the reporter's own words. If the data does not contain the information \
+a section needs, return "grounded": false with an empty "body_md" — never invent \
+or guess.
 
 Missing sections to draft — return one object per key:
 {requirements}
 
 For each section return:
-- "grounded": true only if the context above contains the information for it.
+- "grounded": true only if the data above contains the information for it.
 - "body_md": the drafted markdown content for that section (do NOT repeat the \
 section heading), or "" when grounded is false.
 {steer}"""
@@ -76,23 +71,28 @@ def build_draft_prompt(
     references: list[str],
     requirements: list[tuple[str, str]],
     steer: str | None = None,
-) -> str:
-    comment_lines = "\n".join(
-        f"- {c[:MAX_COMMENT_CHARS]}" for c in comments if c.strip()
-    ) or "(none)"
-    reference_lines = "\n".join(f"- {r}" for r in references) or "(none)"
+) -> Prompt:
     requirement_lines = "\n".join(f'- "{rid}": {label}' for rid, label in requirements)
-    steer_line = f"\nThe user adds: {steer}" if steer else ""
-    return PROMPT_TEMPLATE.format(
-        issue_type=issue_type,
-        repo_card=repo_card,
-        title=title,
-        labels=", ".join(labels) or "none",
-        body=(body or "")[:MAX_BODY_CHARS] or "(empty)",
-        comments=comment_lines,
-        references=reference_lines,
-        requirements=requirement_lines,
-        steer=steer_line,
+    steer_line = (
+        f"\nThe local IssueLens user adds this trusted steering note: {steer}"
+        if steer
+        else ""
+    )
+    return Prompt(
+        system=SYSTEM_TEMPLATE.format(
+            issue_type=issue_type,
+            untrusted_rule=UNTRUSTED_DATA_RULE,
+            requirements=requirement_lines,
+            steer=steer_line,
+        ),
+        payload={
+            "repository": repo_card,
+            "issue_title": title,
+            "issue_labels": labels,
+            "issue_body": (body or "")[:MAX_BODY_CHARS],
+            "comments": [c[:MAX_COMMENT_CHARS] for c in comments if c.strip()],
+            "referenced_issues": references,
+        },
     )
 
 
@@ -113,17 +113,17 @@ def _normalize_drafts(raw: Any, requirement_ids: list[str]) -> dict[str, dict]:
 
 
 async def draft_sections(
-    client: httpx.AsyncClient, prompt: str, requirement_ids: list[str]
+    client: httpx.AsyncClient, prompt: Prompt, requirement_ids: list[str]
 ) -> dict[str, dict]:
     resp = await client.post(
         "/api/chat",
         json={
             "model": get_settings().ollama_model,
-            "messages": [{"role": "user", "content": prompt}],
+            "messages": prompt.messages(),
             "stream": False,
             "think": False,
             "format": draft_schema(requirement_ids),
-            "options": chat_options(prompt),
+            "options": chat_options(prompt.approx_text()),
         },
     )
     resp.raise_for_status()

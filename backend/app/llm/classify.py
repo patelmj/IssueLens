@@ -7,22 +7,20 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import get_settings
 from app.llm.ollama import ClassificationError, classify, ensure_model
+from app.llm.prompting import UNTRUSTED_DATA_RULE, Prompt
 from app.models import Issue, IssueClassification, Repository, SyncJob
 
 logger = logging.getLogger(__name__)
 
 MAX_BODY_CHARS = 4000
 
-PROMPT_TEMPLATE = """You are classifying a GitHub issue for a developer dashboard.
+SYSTEM_PROMPT = f"""You are classifying a GitHub issue for a developer dashboard.
 
-Repository: {repo_full_name}
-Known components in this repository: {known_components}
-Repository label names: {repo_labels}
+{UNTRUSTED_DATA_RULE}
 
-Issue title: {title}
-Issue labels: {issue_labels}
-Issue body:
-{body}
+The JSON object has these fields: "repository" (full name), "known_components"
+(component names already used in this repository), "repository_labels" (label
+names defined in the repository), "issue_title", "issue_labels", "issue_body".
 
 Classify the issue:
 - "type": one of "bug" (defect in existing behavior), "feature" (new capability or \
@@ -40,14 +38,17 @@ def build_prompt(
     issue: Issue,
     known_components: list[str],
     repo_labels: list[str],
-) -> str:
-    return PROMPT_TEMPLATE.format(
-        repo_full_name=repo_full_name,
-        known_components=", ".join(known_components) or "none yet",
-        repo_labels=", ".join(repo_labels) or "none",
-        title=issue.title,
-        issue_labels=", ".join(lb["name"] for lb in issue.labels) or "none",
-        body=(issue.body or "")[:MAX_BODY_CHARS] or "(empty)",
+) -> Prompt:
+    return Prompt(
+        system=SYSTEM_PROMPT,
+        payload={
+            "repository": repo_full_name,
+            "known_components": known_components,
+            "repository_labels": repo_labels,
+            "issue_title": issue.title,
+            "issue_labels": [lb["name"] for lb in issue.labels],
+            "issue_body": (issue.body or "")[:MAX_BODY_CHARS],
+        },
     )
 
 

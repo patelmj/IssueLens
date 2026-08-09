@@ -21,6 +21,7 @@ from app.llm.readiness import (
     score_repository_issues,
     stale_readiness_query,
 )
+from app.llm.prompting import Prompt
 from app.models import (
     Installation,
     Issue,
@@ -31,6 +32,8 @@ from app.models import (
 )
 
 BASE = "http://127.0.0.1:11434"
+
+PROMPT = Prompt(system="test instructions", payload={"issue_body": "some prompt"})
 
 
 def test_every_rubric_sums_to_100():
@@ -73,7 +76,7 @@ async def test_score_readiness_parses_model_output(respx_mock):
         json={"message": {"content": json.dumps({"a": {"present": True, "evidence": "ok"}})}}
     )
     async with make_ollama_client() as client:
-        out = await score_readiness(client, "prompt", ["a"])
+        out = await score_readiness(client, PROMPT, ["a"])
     assert out["a"]["present"] is True
 
 
@@ -82,7 +85,7 @@ async def test_score_readiness_raises_on_non_json(respx_mock):
     respx_mock.post("/api/chat").respond(json={"message": {"content": "not json"}})
     async with make_ollama_client() as client:
         with pytest.raises(ReadinessError):
-            await score_readiness(client, "prompt", ["a"])
+            await score_readiness(client, PROMPT, ["a"])
 
 
 NOW = datetime.now(timezone.utc)
@@ -214,7 +217,7 @@ async def test_stale_query_and_prompt(clean_db):
     assert [issue.id for issue, _cls in rows] == [1]
     issue, cls = rows[0]
     prompt = build_prompt("patelmj/mehova", issue, cls.issue_type, RUBRICS["feature"])
-    assert "patelmj/mehova" in prompt
-    assert "Acceptance criteria" in prompt
-    assert "feature" in prompt
-    assert "new capability or enhancement" in prompt
+    assert prompt.payload["repository"] == "patelmj/mehova"
+    assert "Acceptance criteria" in prompt.system
+    assert "feature" in prompt.system
+    assert "new capability or enhancement" in prompt.system

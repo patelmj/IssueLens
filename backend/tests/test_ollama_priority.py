@@ -4,8 +4,11 @@ import pytest
 import respx
 
 from app.llm.ollama import PriorityError, assess_priority, make_ollama_client
+from app.llm.prompting import Prompt
 
 BASE = "http://127.0.0.1:11434"
+
+PROMPT = Prompt(system="test instructions", payload={"issue_body": "some prompt"})
 
 
 def chat_response(payload: dict) -> dict:
@@ -26,7 +29,7 @@ async def test_assess_priority_normalizes_result(respx_mock):
         )
     )
     async with make_ollama_client() as client:
-        result = await assess_priority(client, "prompt")
+        result = await assess_priority(client, PROMPT)
     assert result["urgency_adjustment"] == 18
     assert result["importance_adjustment"] == -7
     assert result["factors"] == [
@@ -48,7 +51,7 @@ async def test_assess_priority_clamps_adjustments(respx_mock):
         )
     )
     async with make_ollama_client() as client:
-        result = await assess_priority(client, "prompt")
+        result = await assess_priority(client, PROMPT)
     assert result["urgency_adjustment"] == 25
     assert result["importance_adjustment"] == -25
 
@@ -64,7 +67,7 @@ async def test_assess_priority_drops_malformed_factors_and_caps_count(respx_mock
         )
     )
     async with make_ollama_client() as client:
-        result = await assess_priority(client, "prompt")
+        result = await assess_priority(client, PROMPT)
     assert len(result["factors"]) == 6
     assert all(f["axis"] == "importance" for f in result["factors"])
 
@@ -74,7 +77,7 @@ async def test_assess_priority_rejects_non_json(respx_mock):
     respx_mock.post("/api/chat").respond(json={"message": {"content": "not json"}})
     async with make_ollama_client() as client:
         with pytest.raises(PriorityError):
-            await assess_priority(client, "prompt")
+            await assess_priority(client, PROMPT)
 
 
 @respx.mock(base_url=BASE)
@@ -82,7 +85,7 @@ async def test_assess_priority_rejects_missing_adjustments(respx_mock):
     respx_mock.post("/api/chat").respond(json=chat_response({"factors": []}))
     async with make_ollama_client() as client:
         with pytest.raises(PriorityError):
-            await assess_priority(client, "prompt")
+            await assess_priority(client, PROMPT)
 
 
 @respx.mock(base_url=BASE)
@@ -94,4 +97,4 @@ async def test_assess_priority_rejects_non_list_factors(respx_mock):
     )
     async with make_ollama_client() as client:
         with pytest.raises(PriorityError):
-            await assess_priority(client, "prompt")
+            await assess_priority(client, PROMPT)

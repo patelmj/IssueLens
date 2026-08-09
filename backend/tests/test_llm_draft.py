@@ -10,6 +10,9 @@ from app.llm.draft import (
     draft_schema,
     draft_sections,
 )
+from app.llm.prompting import Prompt
+
+PROMPT = Prompt(system="test instructions", payload={"issue_body": "some prompt"})
 
 
 def make_client():
@@ -39,12 +42,12 @@ def test_prompt_contains_context_and_grounding_rule():
         references=["#12: Session bug (open)"],
         requirements=[("repro_steps", "Reproduction steps")],
     )
-    assert "Login clears email" in prompt
-    assert "only in Safari" in prompt
-    assert "auth service" in prompt
-    assert "#12: Session bug (open)" in prompt
-    assert '"repro_steps": Reproduction steps' in prompt
-    assert "never invent" in prompt
+    assert prompt.payload["issue_title"] == "Login clears email"
+    assert prompt.payload["comments"] == ["only in Safari"]
+    assert prompt.payload["repository"] == "o/r — auth service (primary language: Python)"
+    assert prompt.payload["referenced_issues"] == ["#12: Session bug (open)"]
+    assert '"repro_steps": Reproduction steps' in prompt.system
+    assert "never invent" in prompt.system
 
 
 def test_prompt_appends_steer_when_given():
@@ -54,7 +57,10 @@ def test_prompt_appends_steer_when_given():
         requirements=[("repro_steps", "Reproduction steps")],
         steer="Mention this only reproduces in Safari.",
     )
-    assert "The user adds: Mention this only reproduces in Safari." in prompt
+    assert (
+        "The local IssueLens user adds this trusted steering note: "
+        "Mention this only reproduces in Safari." in prompt.system
+    )
 
 
 @respx.mock
@@ -69,7 +75,7 @@ async def test_draft_sections_normalizes_grounded_output():
         )
     )
     async with make_client() as client:
-        result = await draft_sections(client, "prompt", ["repro_steps", "environment"])
+        result = await draft_sections(client, PROMPT, ["repro_steps", "environment"])
     assert result["repro_steps"] == {"grounded": True, "body_md": "1. Go to /login"}
     assert result["environment"]["grounded"] is False
     assert json.loads(route.calls[0].request.content)["options"] == {
@@ -85,7 +91,7 @@ async def test_grounded_true_with_empty_body_becomes_ungrounded():
         return_value=chat_response({"repro_steps": {"grounded": True, "body_md": "   "}})
     )
     async with make_client() as client:
-        result = await draft_sections(client, "p", ["repro_steps"])
+        result = await draft_sections(client, PROMPT, ["repro_steps"])
     assert result["repro_steps"]["grounded"] is False
 
 
@@ -94,7 +100,7 @@ async def test_grounded_true_with_empty_body_becomes_ungrounded():
 async def test_missing_requirement_defaults_ungrounded():
     respx.post("http://ollama.test/api/chat").mock(return_value=chat_response({}))
     async with make_client() as client:
-        result = await draft_sections(client, "p", ["repro_steps"])
+        result = await draft_sections(client, PROMPT, ["repro_steps"])
     assert result["repro_steps"] == {"grounded": False, "body_md": ""}
 
 
@@ -106,4 +112,4 @@ async def test_non_json_raises_draft_error():
     )
     async with make_client() as client:
         with pytest.raises(DraftError):
-            await draft_sections(client, "p", ["repro_steps"])
+            await draft_sections(client, PROMPT, ["repro_steps"])
