@@ -266,6 +266,16 @@ def _open_trend(open_now: int, activity: list[ActivityDay], today: date) -> list
     return trend
 
 
+def _densify_activity(counts: dict[str, list[int]], start: date) -> list[ActivityDay]:
+    """Zero-fill the full window so chart x-axes are time-proportional."""
+    activity = []
+    for offset in range(ACTIVITY_DAYS):
+        day = (start + timedelta(days=offset)).isoformat()
+        opened, closed = counts.get(day, (0, 0))
+        activity.append(ActivityDay(date=day, opened=opened, closed=closed))
+    return activity
+
+
 async def _flow_stats(session: AsyncSession) -> tuple[ClosedWeek, float | None, int]:
     now = datetime.now(timezone.utc)
     week_ago = now - timedelta(days=7)
@@ -398,10 +408,7 @@ async def overview_stats(session: AsyncSession = Depends(get_session)) -> Overvi
         counts.setdefault(day.isoformat(), [0, 0])[0] = n
     for day, n in closed_rows:
         counts.setdefault(day.isoformat(), [0, 0])[1] = n
-    activity = [
-        ActivityDay(date=day, opened=opened, closed=closed)
-        for day, (opened, closed) in sorted(counts.items())
-    ]
+    activity = _densify_activity(counts, window_start.date())
     do_first, minimap = await _matrix_snapshot(session)
     triage = await _triage_teaser(session)
     sync = await _sync_health(session, last_synced_at, connected_repos)

@@ -78,12 +78,17 @@ async def test_overview_stats_empty_db(clean_db, api):
     async with api as client:
         resp = await client.get("/stats/overview")
     assert resp.status_code == 200
-    assert resp.json() == {
+    body = resp.json()
+    activity = body.pop("activity")
+    assert len(activity) == ACTIVITY_DAYS
+    assert all(d["opened"] == 0 and d["closed"] == 0 for d in activity)
+    assert activity[-1]["date"] == datetime.now(timezone.utc).date().isoformat()
+    assert [d["date"] for d in activity] == sorted(d["date"] for d in activity)
+    assert body == {
         "connected_repos": 0,
         "open_issues": 0,
         "last_synced_at": None,
         "top_repos": [],
-        "activity": [],
         "do_first": [],
         "minimap": [],
         "triage": {"count": 0, "top": []},
@@ -112,6 +117,7 @@ async def test_overview_stats_seeded(clean_db, api):
     # closed = issue 3 only (created out of window but closed inside it)
     assert sum(d["opened"] for d in body["activity"]) == 1
     assert sum(d["closed"] for d in body["activity"]) == 1
+    assert len(body["activity"]) == ACTIVITY_DAYS
     dates = [d["date"] for d in body["activity"]]
     assert dates == sorted(dates)
 
@@ -161,8 +167,55 @@ async def test_overview_stats_exclude_hidden_repos(clean_db, api):
     assert body["connected_repos"] == 1
     assert body["open_issues"] == 0  # both open issues live in hidden repo 500
     assert [r["full_name"] for r in body["top_repos"]] == ["patelmj/IssueLens"]
-    assert body["activity"] == []  # opened issue 1 and closed issue 3 are in repo 500
+    # opened issue 1 and closed issue 3 are in hidden repo 500 -> dense zeros
+    assert all(d["opened"] == 0 and d["closed"] == 0 for d in body["activity"])
     assert body["last_synced_at"] is not None  # repo 501 still visible
+
+
+async def test_overview_stats_activity_dense_across_full_window(clean_db, api):
+    """Issue #70 regression: a single closure days apart from today must still
+    produce a dense, time-proportional 30-day window (not a sparse array that
+    collapses the sparkline x-axis)."""
+    now = datetime.now(timezone.utc)
+    async with get_sessionmaker()() as session:
+        session.add(Installation(id=42, account_login="patelmj"))
+        session.add(
+            Repository(
+                id=500, installation_id=42, full_name="patelmj/mehova",
+                owner="patelmj", name="mehova", open_issues_count=0,
+            )
+        )
+        await session.flush()
+        session.add(
+            Issue(
+                id=1, repository_id=500, number=1, title="closed a while ago",
+                state="closed",
+                gh_created_at=now - timedelta(days=20),
+                gh_updated_at=now - timedelta(days=5),
+                gh_closed_at=now - timedelta(days=5),
+            )
+        )
+        await session.commit()
+
+    async with api as client:
+        resp = await client.get("/stats/overview")
+    body = resp.json()
+    activity = body["activity"]
+    assert len(activity) == ACTIVITY_DAYS
+
+    today = datetime.now(timezone.utc).date()
+    expected_dates = [
+        (today - timedelta(days=offset)).isoformat()
+        for offset in range(ACTIVITY_DAYS - 1, -1, -1)
+    ]
+    assert [d["date"] for d in activity] == expected_dates
+
+    target_date = (now - timedelta(days=5)).date().isoformat()
+    by_date = {d["date"]: d for d in activity}
+    assert by_date[target_date]["closed"] == 1
+    # the issue was also created 20 days ago, inside the 30-day window
+    assert sum(d["closed"] for d in activity) == 1
+    assert sum(d["opened"] for d in activity) == 1
 
 
 async def seed_priority_data() -> None:
