@@ -11,6 +11,7 @@ import {
   parseTableFilters,
 } from "../../lib/table-filters";
 import { relativeTime } from "../../lib/time";
+import { card, btn } from "../../lib/ui";
 import { PlanTabs } from "./plan-tabs";
 import { ReadinessDrawer } from "./readiness-drawer";
 import { Toolbar } from "./toolbar";
@@ -102,11 +103,6 @@ export const COLUMNS: {
 ];
 
 const LIMIT = 50;
-
-const card =
-  "rounded-[14px] border border-(--color-border) bg-(--color-surface) shadow-(--shadow-card)";
-const btn =
-  "rounded-lg border border-(--color-border) bg-(--color-surface) px-2.5 py-1.5 text-(--color-primary) transition-all duration-150 hover:bg-(--accent-tint) disabled:text-(--color-text-muted) disabled:hover:bg-(--color-surface)";
 
 function stateBadge(state: IssueRow["state"]) {
   return state === "open"

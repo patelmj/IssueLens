@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { getJson, sendJson } from "../../lib/api";
 import { relativeTime } from "../../lib/time";
+import { card, btn } from "../../lib/ui";
 
 type Repo = {
   id: number;
@@ -21,11 +22,6 @@ const STATUS_DOT: Record<Repo["sync_status"], string> = {
   syncing: "bg-(--color-primary)",
   error: "bg-(--color-danger)",
 };
-
-const card =
-  "rounded-[14px] border border-(--color-border) bg-(--color-surface) shadow-(--shadow-card)";
-const btn =
-  "rounded-lg border border-(--color-border) bg-(--color-surface) px-2.5 py-1.5 text-(--color-primary) transition-all duration-150 hover:bg-(--accent-tint) disabled:text-(--color-text-muted) disabled:hover:bg-(--color-surface)";
 
 const ALL_REPOS_KEY = ["repositories", "all"] as const;
 

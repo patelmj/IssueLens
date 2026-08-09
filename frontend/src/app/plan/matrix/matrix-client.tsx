@@ -23,6 +23,7 @@ import {
   type PlottedItem,
 } from "./matrix-types";
 import { FilterChips } from "../../../components/filter-chips";
+import { card } from "../../../lib/ui";
 import { PinGlyph } from "./pin-glyph";
 import { SaveViewButton } from "../../../components/save-view";
 import {
@@ -32,9 +33,6 @@ import {
   parseFilters,
   type MatrixFilters,
 } from "../../../lib/matrix-filters";
-
-const card =
-  "rounded-[14px] border border-(--color-border) bg-(--color-surface) shadow-(--shadow-card)";
 
 type Repo = { id: number; full_name: string };
 

@@ -4,6 +4,7 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Fragment, useCallback, useState } from "react";
 import { getJson } from "../../lib/api";
+import { card } from "../../lib/ui";
 import { SuggestionDrawer } from "./suggestion-drawer";
 import { TriageToolbar } from "./triage-toolbar";
 
@@ -29,8 +30,6 @@ type InboxPage = {
 };
 
 const LIMIT = 50;
-const card =
-  "rounded-[14px] border border-(--color-border) bg-(--color-surface) shadow-(--shadow-card)";
 const chip =
   "rounded-full border border-(--type-bug) px-1.5 text-[10px] text-(--type-bug)";
 const btn =

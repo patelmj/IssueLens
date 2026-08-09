@@ -13,9 +13,7 @@ import {
   VIEWS_KEY,
   type SavedView,
 } from "../../lib/views";
-
-const card =
-  "rounded-[14px] border border-(--color-border) bg-(--color-surface) shadow-(--shadow-card)";
+import { card } from "../../lib/ui";
 
 const DRAG_THRESHOLD_PX = 6;
 

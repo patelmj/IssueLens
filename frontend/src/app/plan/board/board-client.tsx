@@ -17,6 +17,7 @@ import {
   type BoardViewFilters,
 } from "../../../lib/board-filters";
 import { hasActiveFilters, matchesFilters } from "../../../lib/matrix-filters";
+import { card } from "../../../lib/ui";
 import { FilterChips } from "../../../components/filter-chips";
 import { SaveViewButton } from "../../../components/save-view";
 import { PlanTabs } from "../plan-tabs";
@@ -28,9 +29,6 @@ import {
   type KanbanPayload,
   type WorkflowColumn,
 } from "./board-types";
-
-const card =
-  "rounded-[14px] border border-(--color-border) bg-(--color-surface) shadow-(--shadow-card)";
 
 type Repo = { id: number; full_name: string };
 

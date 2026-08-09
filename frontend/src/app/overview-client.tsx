@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { getJson } from "../lib/api";
+import { card } from "../lib/ui";
 import { ActivityChart } from "../components/activity-chart";
 import { IssueDetailPanel } from "../components/issue-detail-panel";
 import { ActivityStream } from "../components/overview/activity-stream";
@@ -14,9 +15,6 @@ import { SyncHealthCard } from "../components/overview/sync-health";
 import { RightRail } from "../components/right-rail";
 import { Sparkline } from "../components/sparkline";
 import type { OverviewStats } from "../components/overview/types";
-
-const card =
-  "rounded-[14px] border border-(--color-border) bg-(--color-surface) shadow-(--shadow-card)";
 
 function DeltaBadge({ delta, goodWhenDown }: { delta: number; goodWhenDown: boolean }) {
   if (delta === 0) return null;
