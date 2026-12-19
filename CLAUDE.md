@@ -97,6 +97,7 @@ Keep iterating until the mistake rate measurably drops.
 
 - All diagrams must use **Mermaid.js** syntax (```mermaid code blocks)
 - **Any doc the user is asked to read or review (specs, design docs, plans, reports) must already be on GitHub when the ask happens.** Commit it and push the branch it lives on *before* requesting review, and include the `github.com/.../blob/<branch>/...` URL in the request — the user may be reading from another computer, so a local-only file path is not enough.
+- **Tracked docs must only reference tracked or reachable things.** Before a committed doc (CLAUDE.md, README, ARCHITECTURE, specs) points at a file, check it with `git ls-files <path>`. Anything under `.claude/`, `.superpowers/`, `.planning/` or other ignored paths is local-only: commit it somewhere versioned, or link to where it lives on GitHub. Issue references point to the private `patelmj/IssueLens-roadmap`, so public docs shouldn't rely on `#N` links resolving. (2026-12-18: CLAUDE.md pointed at an untracked issue-number map; a fresh-clone review caught it.)
 
 ## Research Paper Explanations
 
