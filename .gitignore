@@ -13,3 +13,13 @@ frontend/playwright-report/
 
 # Env
 .env
+
+# Local tooling / session artifacts
+.claude/
+.planning/
+.superpowers/
+.playwright-mcp/
+backend/test-results/
+frontend/e2e-test-output.txt
+matrix-snap*.md
+/*.png

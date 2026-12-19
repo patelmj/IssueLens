@@ -148,7 +148,7 @@ For anything beyond a one-line fix, follow this flow. Do not skip steps to save 
 
 ## Task Tracking
 
-Active work lives on the **IssueLens Roadmap** GitHub Project board — a private board (`https://github.com/users/patelmj/projects/3`) backed by issues in `patelmj/IssueLens`.
+Active work lives on the **IssueLens Roadmap** GitHub Project board — a private board (`https://github.com/users/patelmj/projects/3`) backed by issues in the **private** repo `patelmj/IssueLens-roadmap` (moved from the public repo 2026-12-18; Issues are disabled on `patelmj/IssueLens`. Old→new issue numbers: [`issue-number-map.tsv`](https://github.com/patelmj/IssueLens-roadmap/blob/main/issue-number-map.tsv) in the roadmap repo — local copy at `.claude/skills/todos/issue-number-map.tsv`).
 
 - **Manage tasks through the `todos` skill**, never by hand-editing a markdown list:
   - `/todos add` — create an issue, add it to the board, set Area/Priority/Status
