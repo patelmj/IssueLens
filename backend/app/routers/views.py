@@ -11,7 +11,7 @@ from app.models import Repository, SavedView
 
 router = APIRouter(tags=["views"])
 
-VIEW_KINDS = {"matrix", "table", "board"}
+VIEW_KINDS = {"matrix", "table", "board", "logic"}
 
 
 class SavedViewOut(BaseModel):

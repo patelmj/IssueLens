@@ -126,3 +126,21 @@ async def installation_patch(
     _check_rate_limit(resp)
     resp.raise_for_status()
     return resp.json()
+
+
+async def installation_post(
+    client: httpx.AsyncClient, installation_id: int, path: str, json: dict[str, Any]
+) -> None:
+    token = await get_installation_token(installation_id, client)
+    resp = await client.post(path, json=json, headers={"Authorization": f"Bearer {token}"})
+    _check_rate_limit(resp)
+    resp.raise_for_status()
+
+
+async def installation_delete(
+    client: httpx.AsyncClient, installation_id: int, path: str
+) -> None:
+    token = await get_installation_token(installation_id, client)
+    resp = await client.delete(path, headers={"Authorization": f"Bearer {token}"})
+    _check_rate_limit(resp)
+    resp.raise_for_status()

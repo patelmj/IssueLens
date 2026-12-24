@@ -1,3 +1,4 @@
+import asyncio
 import logging
 
 from arq import cron, func
@@ -6,6 +7,7 @@ from arq.connections import RedisSettings
 from app.config import get_settings
 from app.db import get_sessionmaker
 from app.github.client import make_http_client
+from app.github.dependencies import sync_repository_dependencies
 from app.github.sync import sync_repository_issues
 from app.llm.classify import classify_repository_issues
 from app.llm.ollama import make_ollama_client
@@ -15,14 +17,31 @@ from app.triage.drafting import draft_repository_suggestions
 
 logger = logging.getLogger(__name__)
 
+# Well inside arq's 300 s job limit, so slow link reads can't kill the issue sync job.
+LINK_SYNC_TIMEOUT_SECONDS = 60
+
 
 async def ping(ctx: dict) -> str:
     return "pong"
 
 
+async def _sync_dependency_links(repo_id: int) -> None:
+    """Links are an extra: a failure here keeps the old ones and never fails the issue sync."""
+
+    async def sync_links() -> None:
+        async with get_sessionmaker()() as session, make_http_client() as client:
+            await sync_repository_dependencies(session, client, repo_id)
+
+    try:
+        await asyncio.wait_for(sync_links(), LINK_SYNC_TIMEOUT_SECONDS)
+    except Exception:
+        logger.exception("dependency link sync failed for repo %s", repo_id)
+
+
 async def sync_repository(ctx: dict, repo_id: int, full: bool = False) -> int:
     async with get_sessionmaker()() as session, make_http_client() as client:
         count = await sync_repository_issues(session, client, repo_id, full=full)
+    await _sync_dependency_links(repo_id)
     redis = ctx.get("redis")
     if redis is not None:
         await redis.enqueue_job(

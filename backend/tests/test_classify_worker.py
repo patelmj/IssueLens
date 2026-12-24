@@ -14,7 +14,11 @@ async def test_sync_repository_enqueues_classification(monkeypatch):
     async def fake_sync(session, client, repo_id, full=False):
         return 3
 
+    async def fake_links(session, client, repo_id):
+        return 0
+
     monkeypatch.setattr(worker, "sync_repository_issues", fake_sync)
+    monkeypatch.setattr(worker, "sync_repository_dependencies", fake_links)
     redis = FakeRedis()
 
     result = await worker.sync_repository({"redis": redis}, 500)

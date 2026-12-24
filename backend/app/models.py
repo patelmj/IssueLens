@@ -3,6 +3,7 @@ from datetime import datetime
 from sqlalchemy import (
     BigInteger,
     Boolean,
+    CheckConstraint,
     DateTime,
     Double,
     ForeignKey,
@@ -53,6 +54,9 @@ class Repository(Base):
     open_issues_count: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     visible: Mapped[bool] = mapped_column(
         Boolean, default=True, server_default=text("true")
+    )
+    dependencies_synced_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
     )
 
 
@@ -197,6 +201,54 @@ class IssueWorkflow(Base):
     wf_column: Mapped[str] = mapped_column(Text)
     moved_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+    )
+
+
+class IssueDependency(Base):
+    """A "blocked by" link mirrored from GitHub; replaced wholesale by each sync."""
+
+    __tablename__ = "issue_dependencies"
+
+    blocked_issue_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("issues.id", ondelete="CASCADE"), primary_key=True
+    )
+    blocker_issue_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("issues.id", ondelete="CASCADE"), primary_key=True, index=True
+    )
+
+
+class IssueParent(Base):
+    """GitHub sub-issue link, mirrored by sync."""
+
+    __tablename__ = "issue_parents"
+
+    issue_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("issues.id", ondelete="CASCADE"), primary_key=True
+    )
+    parent_issue_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("issues.id", ondelete="CASCADE"), index=True
+    )
+
+
+class IssueDependencyOverride(Base):
+    """The user's own edits: a tie added in IssueLens, or an inferred one dismissed."""
+
+    __tablename__ = "issue_dependency_overrides"
+    __table_args__ = (
+        CheckConstraint(
+            "action IN ('added', 'dismissed')", name="ck_issue_dependency_overrides_action"
+        ),
+    )
+
+    blocked_issue_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("issues.id", ondelete="CASCADE"), primary_key=True
+    )
+    blocker_issue_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("issues.id", ondelete="CASCADE"), primary_key=True, index=True
+    )
+    action: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
     )
 
 
