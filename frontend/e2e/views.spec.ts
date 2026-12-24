@@ -47,6 +47,15 @@ const initialViews: View[] = [
     position: 0,
     created_at: "2026-07-22T00:00:00Z",
   },
+  {
+    id: 5,
+    name: "Blocked bugs",
+    view_kind: "logic",
+    repository_id: 600,
+    filters: { types: ["bug"], readiness: null },
+    position: 1,
+    created_at: "2026-12-23T00:00:00Z",
+  },
 ];
 
 /** Stateful stub: PATCH/DELETE mutate the list the GET returns. */
@@ -110,6 +119,13 @@ test("groups views by repo with kind badges, summaries, and open links", async (
   await expect(page.getByTestId("view-open-4")).toHaveAttribute(
     "href",
     "/plan?repo_id=600&type=bug&max_readiness=50&sort=readiness&order=asc",
+  );
+  const row5 = page.getByTestId("view-row-5");
+  await expect(row5).toContainText("Logic");
+  await expect(row5).toContainText("Bug");
+  await expect(page.getByTestId("view-open-5")).toHaveAttribute(
+    "href",
+    "/plan/logic?repo_id=600&types=bug",
   );
 });
 

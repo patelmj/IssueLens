@@ -124,9 +124,11 @@ const MD_COMPONENTS: Components = {
 export function IssueDetailPanel({
   issueId,
   onBack,
+  backLabel = "← Queue",
 }: {
   issueId: number;
   onBack: () => void;
+  backLabel?: string;
 }) {
   const { data, error, isPending, refetch } = useQuery({
     queryKey: ["issue-detail", issueId],
@@ -143,7 +145,7 @@ export function IssueDetailPanel({
     >
       <div className="flex items-center gap-2">
         <button type="button" data-testid="detail-back" className={btn} onClick={onBack}>
-          ← Queue
+          {backLabel}
         </button>
         <span className="min-w-0 truncate text-(--color-text-muted)">
           {data?.repo_full_name ?? ""}

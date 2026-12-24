@@ -68,6 +68,15 @@ const VIEW_KIND_META: Record<string, KindMeta> = {
       ),
     summary: (view) => boardFilterSummary(boardFiltersFromJson(view.filters)),
   },
+  logic: {
+    label: "Logic",
+    href: (view) =>
+      withSearch(
+        "/plan/logic",
+        filtersToSearch(view.repository_id, filtersFromJson(view.filters)),
+      ),
+    summary: (view) => filterSummary(filtersFromJson(view.filters)),
+  },
 };
 
 /** Deep link that re-applies a view's repo + filters; null for unknown kinds. */

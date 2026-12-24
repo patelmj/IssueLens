@@ -8,6 +8,7 @@ const ROUTES = [
   "/analyze",
   "/plan",
   "/plan/board",
+  "/plan/logic",
   "/plan/matrix",
   "/repositories",
   "/triage",

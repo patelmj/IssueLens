@@ -7,6 +7,7 @@ const TABS = [
   { label: "Table", href: "/plan" },
   { label: "Matrix", href: "/plan/matrix" },
   { label: "Board", href: "/plan/board" },
+  { label: "Logic", href: "/plan/logic" },
 ];
 
 export function PlanTabs() {

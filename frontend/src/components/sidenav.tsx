@@ -28,6 +28,7 @@ export const NAV_ITEMS = [
           { label: "Table", href: "/plan" },
           { label: "Matrix", href: "/plan/matrix" },
           { label: "Board", href: "/plan/board" },
+          { label: "Logic", href: "/plan/logic" },
         ],
       },
       { label: "Analyze", href: "/analyze" },
@@ -86,7 +87,7 @@ export function Sidenav() {
   // Canonical search for the *current* surface, so hand-ordered URLs still
   // highlight the matching saved view.
   const canonicalSearch =
-    pathname === "/plan/matrix"
+    pathname === "/plan/matrix" || pathname === "/plan/logic"
       ? filtersToSearch(repoId, parseFilters(searchParams))
       : pathname === "/plan"
         ? tableFiltersToSearch(repoId, parseTableFilters(searchParams))
