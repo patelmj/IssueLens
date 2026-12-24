@@ -24,7 +24,8 @@ LLM-powered intelligence on top, computed entirely on your machine by a local mo
   refuses to invent), and pushes back to GitHub only when you approve.
 
 Everything IssueLens computes stays in its own database. Your issues are never
-modified unless you explicitly approve a push.
+modified unless you explicitly approve a push or confirm a blocked-by link change on
+the Logic tab.
 
 ## Feature tour
 
@@ -33,7 +34,10 @@ modified unless you explicitly approve a push.
 | ![Overview](docs/images/overview.png) **Overview** — 30-day activity, portfolio mix, and repo health at a glance. | ![Triage](docs/images/triage.png) **Triage inbox** — readiness-scored issues with drafted missing sections; approve & push writes back to GitHub. |
 | ![Matrix](docs/images/matrix.png) **Priority matrix** — every open issue on an Eisenhower urgency/importance grid with explainable factors; drag to pin your own placement. | ![Board](docs/images/board.png) **Plan board** — kanban with swimlanes by type or component; column moves stay local to IssueLens. |
 
-Plus a filterable plan table, saved views, and completed-work analytics (`/analyze`).
+Plus a filterable plan table, a Logic view (`/plan/logic`) that graphs which issues have
+to come before others (one graph per repository), saved views, and completed-work
+analytics (`/analyze`). The Logic view can cover the whole window (**Full view**), and
+lists under **Unblocked** the issues whose blockers are all finished.
 
 ## Setup
 
@@ -91,14 +95,16 @@ IssueLens authenticates as a GitHub App (no personal access tokens). ~5 minutes:
    and classification → readiness → priority → drafting run automatically after each
    sync.
 
-#### Triage push requires write permission
+#### Writing to GitHub requires write permission
 
-The triage inbox can push scaffolded section changes back to an issue's body. This
-needs the GitHub App to hold **Issues: Read & write** (the sync path only needs Read).
-After changing the permission in the App settings, **re-accept the installation** on
-each repository (GitHub emails the owner a permission-update prompt). Until then,
-generating, editing, and saving suggestions still work; only **Approve & push** fails,
-with a clear "ensure the App has Issues: write permission" message.
+The triage inbox can push scaffolded section changes back to an issue's body, and the
+Logic tab can add or remove GitHub blocked-by links (**Add to GitHub** / **Remove from
+GitHub**, each behind a confirm step). Both need the GitHub App to hold **Issues: Read &
+write** (the sync path only needs Read). After changing the permission in the App
+settings, **re-accept the installation** on each repository (GitHub emails the owner a
+permission-update prompt). Until then, generating, editing, and saving suggestions still
+work; only **Approve & push** and the Logic tab's GitHub actions fail, with a clear
+"ensure the App has Issues: write permission" message.
 
 ## Development loop
 

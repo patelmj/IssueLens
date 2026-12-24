@@ -25,6 +25,7 @@ flowchart LR
     A -->|regenerate-section only| O
     W -->|GitHub App auth| GH[GitHub API]
     A -->|approve & push| GH
+    A -->|Logic tab: confirmed add/remove link| GH
 ```
 
 Notes:
@@ -39,7 +40,8 @@ Notes:
 ## Data model
 
 Two clearly separated halves: **mirrored GitHub state** (overwritten by sync) and
-**IssueLens-owned intelligence** (never overwritten by sync, keyed 1:1 to issues).
+**IssueLens-owned intelligence** (never overwritten by sync, keyed 1:1 to issues). Dependency
+ties span both: mirrored links are overwritten by sync, and user overrides are keyed by issue pair.
 
 ```mermaid
 erDiagram
@@ -52,6 +54,9 @@ erDiagram
     ISSUES ||--o| ISSUE_PRIORITY_PINS : "manual placement"
     ISSUES ||--o| ISSUE_WORKFLOW : "local kanban column"
     REPOSITORIES ||--o{ SYNC_JOBS : "job ledger"
+    ISSUES ||--o{ ISSUE_DEPENDENCIES : "blocks (blocker)"
+    ISSUES ||--o{ ISSUE_PARENTS : "sub-issue of"
+    ISSUES ||--o{ ISSUE_DEPENDENCY_OVERRIDES : "user added or dismissed"
 
     ISSUES {
         bigint id PK "GitHub issue id"
@@ -86,6 +91,20 @@ erDiagram
         jsonb sections "per-requirement drafts"
         text proposed_body
     }
+    ISSUE_DEPENDENCIES {
+        bigint blocked_issue_id PK
+        bigint blocker_issue_id PK "mirrored blocked-by link"
+    }
+    ISSUE_PARENTS {
+        bigint issue_id PK
+        bigint parent_issue_id "mirrored sub-issue link"
+    }
+    ISSUE_DEPENDENCY_OVERRIDES {
+        bigint blocked_issue_id PK
+        bigint blocker_issue_id PK
+        text action "added|dismissed"
+        timestamptz created_at
+    }
 ```
 
 Design points:
@@ -99,9 +118,18 @@ Design points:
   `incremental`, `classify`, `readiness`, `priority`), with a cron sweep that expires
   jobs stuck `running` for over an hour.
 - **pgvector is enabled but unused** (migration 0001 creates the extension; no table
-  has an embedding column yet). It is reserved for duplicate detection (#11).
+  has an embedding column yet). It is reserved for duplicate detection (#12).
 - `saved_views` stores named filter sets per view kind; `issue_workflow` holds the
   kanban column — deliberately local, never pushed to GitHub.
+- **Where a dependency tie comes from.** A tie is (blocker, blocked) and only counts
+  while the blocked issue is open. It can have several sources: `github`, mirrored
+  from GitHub's native blocked-by links in `issue_dependencies` (replaced by each
+  sync); `text`, inferred on read from "Blocked by" and "Unblocks" phrases in issue
+  bodies and never stored, so it cannot go stale; and `user`, from
+  `issue_dependency_overrides` (`added` by dragging on the Logic tab, or `dismissed`
+  to hide an inferred tie). A sentence counts only when the issue that says it is one
+  end of the tie, or when that issue and both ends are in the same repository.
+  Sub-issue links are mirrored into `issue_parents`.
 
 ## Sync pipeline
 
@@ -124,6 +152,8 @@ sequenceDiagram
     W->>GH: GET /repos/.../issues?state=all&sort=updated&since=last_sync-5min
     GH-->>W: pages (Link header, 100/page)
     W->>DB: upsert issues ON CONFLICT(id), update open_issues_count
+    W->>GH: GraphQL: blockedBy + parent for all open issues
+    W->>DB: replace issue_dependencies and issue_parents
     W->>Q: enqueue classify_repository
     Note over W,Q: classify -> readiness -> priority -> draft,<br/>each stage enqueues the next
 ```
@@ -136,6 +166,12 @@ sequenceDiagram
   (sync at :00/:30, drafting at :05/:35, stuck-job sweep at :10/:40, classify at
   :15/:45, readiness at :20/:50, priority at :25/:55). All enqueues are dedupe-keyed
   (`_job_id=f"{kind}-{repo_id}"`), so a queued job is never duplicated.
+- **Dependency links** are refreshed at the end of every repository sync (in
+  `backend/worker.py`), not only for recently updated issues: one GraphQL query reads
+  `blockedBy` and `parent` for every open issue, 100 per page, and replaces that
+  repository's mirrored rows. Editing a link may not bump `updated_at`, so the full
+  read is deliberate. A failure is logged, keeps the previous links, and does not fail
+  the issue sync.
 - Installation/repo discovery (`refresh_installations`) prunes repos no longer
   visible — but skips the prune when GitHub returns an empty installation list, so a
   transient auth blip cannot wipe local data.
@@ -179,8 +215,10 @@ Defenses (`backend/app/llm/prompting.py`):
    (`format`), and responses go through normalizers that clamp/validate every field
    (enum-checked types, adjustments clamped to ±25, factor counts capped, evidence
    truncated).
-3. **Approval gate.** Nothing writes to GitHub without an explicit user approval in
-   the triage UI, and the App needs Issues: write permission granted per repository.
+3. **Approval gate.** Nothing LLM-derived writes to GitHub without an explicit user
+   approval in the triage UI. The Logic tab's "Add to GitHub" and "Remove from GitHub"
+   are also user-initiated, each behind a confirm step. The App needs Issues: write
+   permission granted per repository for either path.
 4. **Regression tests + evals.** Offline tests assert untrusted text can only appear
    inside the JSON payload (`tests/test_prompt_hardening.py`); opt-in adversarial
    evals run real injection attempts against the live model
@@ -194,8 +232,8 @@ explainable (factor lists) and human-overridable (pins) for exactly this reason.
 
 ## Frontend architecture
 
-- **Next.js 16 app router**, 8 page routes (`/`, `/triage`, `/plan`, `/plan/matrix`,
-  `/plan/board`, `/analyze`, `/views`, `/repositories`).
+- **Next.js 16 app router**, 9 page routes (`/`, `/triage`, `/plan`, `/plan/matrix`,
+  `/plan/board`, `/plan/logic`, `/analyze`, `/views`, `/repositories`).
 - **Backend proxy**: `src/app/api/backend/[...path]/route.ts` forwards every method to
   `BACKEND_URL`, streams responses back, and returns `502 {"detail":"Backend
   unreachable"}` on connection failure. All client fetches go through it.
@@ -212,9 +250,9 @@ explainable (factor lists) and human-overridable (pins) for exactly this reason.
 
 | Decision | Why |
 |---|---|
-| GitHub App, not PATs | Installation-scoped least privilege (Issues+Metadata read; write only if the user opts into triage push), revocable per repo, short-lived tokens — no long-lived personal secret in `.env`. |
+| GitHub App, not PATs | Installation-scoped least privilege (Issues+Metadata read; write only if the user opts into triage push or GitHub link edits), revocable per repo, short-lived tokens — no long-lived personal secret in `.env`. |
 | Local LLM (Ollama), not a hosted API | Issue content never leaves the machine; zero marginal cost lets IssueLens re-score entire backlogs on a cron; works offline. The price is model quality and VRAM contention — mitigated by schema-constrained outputs and hybrid scoring. |
-| IssueLens-owned intelligence tables, not GitHub write-back | Scores and classifications are opinions, not facts: keeping them local makes them reversible, per-user, and safe to recompute. The only write path is the explicitly-approved triage push. |
+| IssueLens-owned intelligence tables, not GitHub write-back | Scores and classifications are opinions, not facts: keeping them local makes them reversible, per-user, and safe to recompute. The only write paths are the explicitly-approved triage push and the confirmed Logic-tab "Add to GitHub" / "Remove from GitHub" for blocked-by links. |
 | Polling + reconciliation, webhooks later (#81) | Polling needs zero public ingress (works on a laptop behind NAT). The 5-min overlap + half-hourly reconcile bound the staleness window. |
 | Hybrid priority (signals ± clamped LLM) | Pure-LLM scores are unexplainable and unstable; pure heuristics miss context the text states plainly. Signals give the explainable backbone, the LLM adjusts within ±25, and every factor is listed with its source and weight. |
 
@@ -223,8 +261,9 @@ explainable (factor lists) and human-overridable (pins) for exactly this reason.
 The product spec describes several features that do not exist in the code yet:
 
 - Webhook ingestion — sync is 100% polling (#81)
-- Duplicate / related-issue detection — pgvector enabled, no embeddings (#11)
-- Global command palette — header button is a stub (#16)
-- Timeline roadmap view (#14)
-- Dependency visualization & sub-issue relationships (#12)
+- Duplicate / related-issue detection — pgvector enabled, no embeddings (#12)
+- Global command palette — header button is a stub (#17)
+- Timeline roadmap view (#15)
+- Creating sub-issues and AI-suggested breakdowns (#13). Existing sub-issue links are
+  mirrored and drawn on the Logic tab, but IssueLens cannot create them
 - "Initiative" organization dimension and personal notes — no schema, no UI
