@@ -192,7 +192,8 @@ down) so the user gets a synchronous redraft.
 
 If Ollama is unreachable, priority scoring still writes rows tagged
 `model = "heuristic-only"`; the staleness query re-picks those rows once the model is
-back. Every Ollama call uses structured outputs (`format` = JSON schema),
+back. The other AI jobs retry after 30 s, 1, 2 and 4 minutes, then leave the work to the
+half-hourly sweeps. Every Ollama call uses structured outputs (`format` = JSON schema),
 `temperature 0`, `think: false`, and an explicit `num_ctx` (Ollama silently truncates
 from the start of the prompt — where the instructions live — if the loaded context is
 smaller than the prompt).

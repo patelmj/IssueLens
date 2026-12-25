@@ -1,6 +1,7 @@
 services:
   postgres:
     image: pgvector/pgvector:pg17
+    restart: unless-stopped
     environment:
       POSTGRES_USER: issuelens
       POSTGRES_PASSWORD: issuelens
@@ -17,6 +18,7 @@ services:
 
   redis:
     image: redis:7
+    restart: unless-stopped
     ports:
       - "127.0.0.1:6379:6379"
     healthcheck:
@@ -27,6 +29,7 @@ services:
 
   ollama:
     image: ollama/ollama:0.18.1
+    restart: unless-stopped
     ports:
       - "127.0.0.1:11434:11434"
     volumes:
@@ -49,6 +52,7 @@ services:
 
   backend:
     build: ./backend
+    restart: unless-stopped
     command: ["uv", "run", "uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--reload"]
     environment:
       ISSUELENS_DATABASE_URL: postgresql+asyncpg://issuelens:issuelens@postgres:5432/issuelens
@@ -79,6 +83,7 @@ services:
 
   worker:
     build: ./backend
+    restart: unless-stopped
     command: ["uv", "run", "arq", "worker.WorkerSettings"]
     environment:
       ISSUELENS_DATABASE_URL: postgresql+asyncpg://issuelens:issuelens@postgres:5432/issuelens
@@ -98,6 +103,7 @@ services:
 
   frontend:
     build: ./frontend
+    restart: unless-stopped
     environment:
       BACKEND_URL: http://backend:8000
     ports:

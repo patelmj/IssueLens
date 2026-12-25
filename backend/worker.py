@@ -1,7 +1,10 @@
 import asyncio
 import logging
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 
-from arq import cron, func
+import httpx
+from arq import Retry, cron, func
 from arq.connections import RedisSettings
 
 from app.config import get_settings
@@ -19,6 +22,23 @@ logger = logging.getLogger(__name__)
 
 # Well inside arq's 300 s job limit, so slow link reads can't kill the issue sync job.
 LINK_SYNC_TIMEOUT_SECONDS = 60
+
+# Covers Ollama starting later than the worker; the half-hourly sweeps cover longer outages.
+OLLAMA_RETRY_DELAYS_SECONDS = (30, 60, 120, 240)
+
+
+@asynccontextmanager
+async def _retry_while_ollama_unreachable(ctx: dict) -> AsyncIterator[None]:
+    """Defer the job when Ollama can't be reached; the last attempt raises the real error."""
+    try:
+        yield
+    except (httpx.ConnectError, httpx.ConnectTimeout) as exc:
+        attempt = ctx.get("job_try", 1)
+        if attempt > len(OLLAMA_RETRY_DELAYS_SECONDS):
+            raise
+        delay = OLLAMA_RETRY_DELAYS_SECONDS[attempt - 1]
+        logger.warning("ollama unreachable (attempt %s); retrying in %ss", attempt, delay)
+        raise Retry(defer=delay) from exc
 
 
 async def ping(ctx: dict) -> str:
@@ -51,7 +71,11 @@ async def sync_repository(ctx: dict, repo_id: int, full: bool = False) -> int:
 
 
 async def classify_repository(ctx: dict, repo_id: int) -> int:
-    async with get_sessionmaker()() as session, make_ollama_client() as client:
+    async with (
+        _retry_while_ollama_unreachable(ctx),
+        get_sessionmaker()() as session,
+        make_ollama_client() as client,
+    ):
         count = await classify_repository_issues(session, client, repo_id)
     redis = ctx.get("redis")
     if redis is not None:
@@ -99,7 +123,11 @@ async def classify_all_repositories(ctx: dict) -> int:
 
 
 async def score_readiness_repository(ctx: dict, repo_id: int) -> int:
-    async with get_sessionmaker()() as session, make_ollama_client() as client:
+    async with (
+        _retry_while_ollama_unreachable(ctx),
+        get_sessionmaker()() as session,
+        make_ollama_client() as client,
+    ):
         count = await score_repository_issues(session, client, repo_id)
     redis = ctx.get("redis")
     if redis is not None:
@@ -122,6 +150,7 @@ async def score_priority_repository(ctx: dict, repo_id: int) -> int:
 
 async def draft_suggestions_repository(ctx: dict, repo_id: int) -> int:
     async with (
+        _retry_while_ollama_unreachable(ctx),
         get_sessionmaker()() as session,
         make_ollama_client() as ollama,
         make_http_client() as gh,
@@ -255,3 +284,4 @@ class WorkerSettings:
     # keep_result=0: results are never read, and a retained result key would
     # block re-enqueueing the same _job_id for an hour after each sync
     keep_result = 0
+    max_tries = len(OLLAMA_RETRY_DELAYS_SECONDS) + 1
