@@ -104,6 +104,8 @@ services:
   frontend:
     build: ./frontend
     restart: unless-stopped
+    # Clears .next first: a cache left by a forced stop makes every API call 404.
+    command: ["npm", "run", "dev:local"]
     environment:
       BACKEND_URL: http://backend:8000
     ports:
