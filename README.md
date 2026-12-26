@@ -64,8 +64,8 @@ background worker, and the frontend:
 Database migrations run automatically on every `docker compose up` (a one-shot
 `migrate` service applies `alembic upgrade head` before the backend and worker start).
 
-The stack comes back on its own when Docker restarts. `docker compose stop` turns it off
-until the next `docker compose up -d`.
+Containers restart if they crash. If you stop them, or stop Docker Desktop with
+`docker desktop stop`, they stay off until the next `docker compose up -d`.
 
 > **First-run model download:** the first classification run pulls the local LLM
 > (`qwen3:14b`, ~9 GB) into the `ollamadata` volume. Watch progress with
