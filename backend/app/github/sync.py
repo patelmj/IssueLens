@@ -1,5 +1,5 @@
 import logging
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from typing import Any
 
 import httpx
@@ -112,8 +112,8 @@ async def sync_repository_issues(
     job_id = job.id
     try:
         params: dict[str, Any] = {"state": "all", "sort": "updated", "direction": "asc"}
-        if repo.last_synced_at and not full:
-            since = repo.last_synced_at - SINCE_OVERLAP
+        if repo.issues_cursor_at and not full:
+            since = repo.issues_cursor_at - SINCE_OVERLAP
             params["since"] = since.strftime("%Y-%m-%dT%H:%M:%SZ")
         # Known limitation: with sort=updated pagination, an issue updated mid-fetch can
         # shift page boundaries so an unchanged item is skipped; its updated_at stays old,
@@ -122,7 +122,7 @@ async def sync_repository_issues(
         raw_issues = await installation_get_paginated(
             client, repo.installation_id, f"/repos/{repo.full_name}/issues", params=params
         )
-        max_updated = repo.last_synced_at
+        max_updated = repo.issues_cursor_at
         for item in raw_issues:
             values = _issue_values(item, repo_id)
             update_cols = {k: v for k, v in values.items() if k != "id"}
@@ -146,7 +146,8 @@ async def sync_repository_issues(
             )
         ).scalar_one()
         repo.open_issues_count = open_count
-        repo.last_synced_at = max_updated
+        repo.issues_cursor_at = max_updated
+        repo.last_synced_at = repo.sync_finished_at = datetime.now(timezone.utc)
         repo.sync_status = "idle"
         job.status = "success"
         job.issues_upserted = len(raw_issues)
@@ -164,6 +165,7 @@ async def sync_repository_issues(
             ).scalar_one()
             repo.sync_status = "error"
             repo.sync_error = str(exc)[:500]
+            repo.sync_finished_at = datetime.now(timezone.utc)
             job.status = "error"
             job.error = str(exc)[:500]
             job.finished_at = func.now()

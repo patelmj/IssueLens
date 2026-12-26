@@ -22,6 +22,7 @@ class RepositoryOut(BaseModel):
     private: bool
     open_issues_count: int
     last_synced_at: datetime | None
+    sync_finished_at: datetime | None
     sync_status: str
     sync_error: str | None
     visible: bool
@@ -100,8 +101,10 @@ async def trigger_sync(
     ).scalar_one_or_none()
     if repo is None:
         raise HTTPException(status_code=404, detail="Repository not found")
+    # Read before enqueueing: the client waits for this value to change.
+    previous_finish = repo.sync_finished_at
     pool = await get_arq_pool()
     job = await pool.enqueue_job(
         "sync_repository", repo_id, full, _job_id=f"sync-repo-{repo_id}"
     )
-    return {"queued": job is not None}
+    return {"queued": job is not None, "sync_finished_at": previous_finish}

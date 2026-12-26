@@ -158,9 +158,11 @@ sequenceDiagram
     Note over W,Q: classify -> readiness -> priority -> draft,<br/>each stage enqueues the next
 ```
 
-- **Incremental sync** passes `since = last_synced_at − 5 min` (overlap absorbs clock
-  skew); a known page-boundary edge under `sort=updated` remains and is documented in
-  the code — webhook delivery (#81) is the planned fix.
+- **Incremental sync** passes `since = issues_cursor_at − 5 min`, where the cursor is
+  the newest issue update seen (overlap absorbs clock skew); a known page-boundary edge
+  under `sort=updated` remains and is documented in the code — webhook delivery (#81) is
+  the planned fix. The UI shows `last_synced_at`, when the last successful sync ran, and
+  waits for `sync_finished_at` to change after a Sync click.
 - **Reconciliation**: a half-hourly cron re-syncs every repository. The intelligence
   stages also have half-hourly "safety net" sweeps, staggered so they don't stampede
   (sync at :00/:30, drafting at :05/:35, stuck-job sweep at :10/:40, classify at

@@ -254,7 +254,7 @@ async def expire_stuck_sync_jobs(ctx: dict) -> int:
                         Repository.id == job.repository_id,
                         Repository.sync_status == "syncing",
                     )
-                    .values(sync_status="error", sync_error=message)
+                    .values(sync_status="error", sync_error=message, sync_finished_at=now)
                 )
             expired += 1
         if stuck:

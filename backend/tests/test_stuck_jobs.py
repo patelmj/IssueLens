@@ -42,6 +42,7 @@ async def test_expires_old_running_jobs_and_resets_repo(clean_db):
         repo = (await session.execute(select(Repository))).scalar_one()
         assert repo.sync_status == "error"
         assert repo.sync_error
+        assert repo.sync_finished_at > old
 
 
 async def test_expiry_leaves_terminal_jobs_and_idle_repo_alone(clean_db):

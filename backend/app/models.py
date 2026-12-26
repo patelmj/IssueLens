@@ -46,7 +46,16 @@ class Repository(Base):
     owner: Mapped[str] = mapped_column(Text)
     name: Mapped[str] = mapped_column(Text)
     private: Mapped[bool] = mapped_column(Boolean, default=False)
+    # Newest issue updated_at seen so far; incremental syncs resume from here.
+    issues_cursor_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    # When the last successful sync ran.
     last_synced_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    # When the last sync ended, whether it succeeded or failed.
+    sync_finished_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
     )
     sync_status: Mapped[str] = mapped_column(Text, default="idle", server_default="idle")

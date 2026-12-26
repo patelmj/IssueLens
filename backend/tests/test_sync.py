@@ -118,7 +118,7 @@ async def test_sync_idempotent_and_pr_flagging(app_creds, clean_db):  # noqa: F8
         repo = (await session.execute(select(Repository))).scalar_one()
         assert repo.open_issues_count == 1  # open, non-PR only
         assert repo.sync_status == "idle"
-        assert repo.last_synced_at == datetime(2026, 7, 10, 10, 0, tzinfo=timezone.utc)
+        assert repo.issues_cursor_at == datetime(2026, 7, 10, 10, 0, tzinfo=timezone.utc)
         jobs = list((await session.execute(select(SyncJob))).scalars())
         assert [j.status for j in jobs] == ["success", "success"]
 
@@ -253,7 +253,7 @@ async def test_incremental_sync_sends_since(app_creds, clean_db):  # noqa: F811
     first_params = dict(route.calls[0].request.url.params)
     assert "since" not in first_params
     second_params = dict(route.calls[-1].request.url.params)
-    # last_synced_at after run 1 = gh_issue updated (2026-07-10T10:00Z) minus 5-min overlap
+    # issues_cursor_at after run 1 = gh_issue updated (2026-07-10T10:00Z) minus 5-min overlap
     assert second_params["since"] == "2026-07-10T09:55:00Z"
 
 
@@ -276,3 +276,43 @@ async def test_sync_maps_milestone_due_date(app_creds, clean_db):  # noqa: F811
         assert issues[1].milestone_due_on == datetime(2026, 8, 1, 7, 0, tzinfo=timezone.utc)
         assert issues[2].milestone_title is None
         assert issues[2].milestone_due_on is None
+
+
+@respx.mock
+async def test_sync_records_when_it_ran_even_without_new_issues(app_creds, clean_db):  # noqa: F811
+    _token_route()
+    respx.get("https://api.github.com/repos/patelmj/IssueLens/issues").mock(
+        return_value=httpx.Response(200, json=[])
+    )
+    before = datetime.now(timezone.utc)
+    async with get_sessionmaker()() as session:
+        await seed(session)
+        async with make_http_client() as client:
+            await sync_repository_issues(session, client, 500)
+        repo = (await session.execute(select(Repository))).scalar_one()
+        assert repo.last_synced_at >= before
+        assert repo.sync_finished_at == repo.last_synced_at
+        assert repo.issues_cursor_at is None
+
+
+@respx.mock
+async def test_failed_sync_keeps_last_success_but_records_finish(app_creds, clean_db):  # noqa: F811
+    _token_route()
+    respx.get("https://api.github.com/repos/patelmj/IssueLens/issues").mock(
+        return_value=httpx.Response(404, json={"message": "Not Found"})
+    )
+    last_success = datetime(2026, 7, 10, tzinfo=timezone.utc)
+    before = datetime.now(timezone.utc)
+    async with get_sessionmaker()() as session:
+        await seed(session)
+        repo = (await session.execute(select(Repository))).scalar_one()
+        repo.last_synced_at = repo.sync_finished_at = last_success
+        await session.commit()
+        async with make_http_client() as client:
+            with pytest.raises(httpx.HTTPStatusError):
+                await sync_repository_issues(session, client, 500)
+    async with get_sessionmaker()() as session:
+        repo = (await session.execute(select(Repository))).scalar_one()
+        assert repo.sync_status == "error"
+        assert repo.last_synced_at == last_success
+        assert repo.sync_finished_at >= before

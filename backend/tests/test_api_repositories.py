@@ -90,7 +90,7 @@ async def test_sync_enqueues_with_dedup_job_id(app_creds, clean_db, api, monkeyp
     async with api as client:
         resp = await client.post("/repositories/500/sync?full=true")
     assert resp.status_code == 202
-    assert resp.json() == {"queued": True}
+    assert resp.json() == {"queued": True, "sync_finished_at": None}
     assert calls == [("sync_repository", (500, True), {"_job_id": "sync-repo-500"})]
 
 
@@ -108,7 +108,7 @@ async def test_sync_duplicate_returns_queued_false(app_creds, clean_db, api, mon
     async with api as client:
         resp = await client.post("/repositories/500/sync")
     assert resp.status_code == 202
-    assert resp.json() == {"queued": False}
+    assert resp.json() == {"queued": False, "sync_finished_at": None}
 
 
 async def test_sync_unconfigured_returns_503(clean_db, api):
